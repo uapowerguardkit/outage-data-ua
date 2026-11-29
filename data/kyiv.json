@@ -1,6 +1,6 @@
 {
   "regionId": "kyiv",
-  "lastUpdated": "2026-11-29T00:06:00.442Z",
+  "lastUpdated": "2026-11-29T00:11:11.296Z",
   "fact": {
     "data": {
       "1795903200": {
@@ -13989,21 +13989,19 @@
     },
     "updateFact": "28.11.2026 23:47"
   },
-  "attention": {
-    "text": "За наказом НЕК Укренерго 29.11 діють стабілізаційні відключення електроенергії.\nБудь ласка, розумно споживайте електроенергію — це допоможе зменшити навантаження на мережу та уникнути екстрених відключень."
-  },
+  "attention": null,
   "lastUpdateStatus": {
     "status": "parsed",
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-11-29T00:06:00.442Z",
-    "attempt": 58115
+    "at": "2026-11-29T00:11:11.295Z",
+    "attempt": 58116
   },
   "meta": {
     "schemaVersion": "1.0.0",
     "contentHash": "f2694156cbf216e5fa451ae00a9bc842af14f9b794761a352f3198afbf25a9e3",
-    "attentionHash": "fc1da6630657698859afb06e299b6c40988b572f5b1abf0b164e39f02a43d0e1"
+    "attentionHash": null
   },
   "regionAffiliation": "м. Київ"
 }
