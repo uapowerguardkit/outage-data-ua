@@ -1,0 +1,19 @@
+{
+  "_comment": "Регіони, дані яких беруться з готових публічних JSON (не з сайтів обленерго). id -> джерело. Файл data/<id>.json у цьому репозиторії.",
+  "sources": {
+    "vinnytsia":     { "name": "Вінницька область",      "url": "https://raw.githubusercontent.com/vn-progr/gpv-voe-vinnytsia/main/data/Vinnytsiaoblenerho.json", "swapHalves": true },
+    "zhytomyr":      { "name": "Житомирська область",    "url": "https://raw.githubusercontent.com/yaroslav2901/OE_OUTAGE_DATA/main/data/Zhytomyroblenergo.json" },
+    "zaporizhzhia":  { "name": "Запорізька область",     "url": "https://raw.githubusercontent.com/yaroslav2901/OE_OUTAGE_DATA/main/data/Zaporizhzhiaoblenergo.json" },
+    "lviv":          { "name": "Львівська область",      "url": "https://raw.githubusercontent.com/yaroslav2901/OE_OUTAGE_DATA/main/data/Lvivoblenerho.json" },
+    "ivano-frankivsk": { "name": "Івано-Франківська область", "url": "https://raw.githubusercontent.com/yaroslav2901/OE_OUTAGE_DATA/main/data/Prykarpattiaoblenerho.json" },
+    "ternopil":      { "name": "Тернопільська область",  "url": "https://raw.githubusercontent.com/yaroslav2901/OE_OUTAGE_DATA/main/data/Ternopiloblenerho.json" },
+    "zakarpattia":   { "name": "Закарпатська область",   "url": "https://raw.githubusercontent.com/yaroslav2901/OE_OUTAGE_DATA/main/data/Zakarpattiaoblenerho.json" },
+    "khmelnytskyi":  { "name": "Хмельницька область",    "url": "https://raw.githubusercontent.com/yaroslav2901/OE_OUTAGE_DATA/main/data/Khmelnytskoblenerho.json" },
+    "chernihiv":     { "name": "Чернігівська область",   "url": "https://raw.githubusercontent.com/yaroslav2901/OE_OUTAGE_DATA/main/data/Chernihivoblenergo.json" },
+    "cherkasy":      { "name": "Черкаська область",      "url": "https://raw.githubusercontent.com/yaroslav2901/OE_OUTAGE_DATA/main/data/Cherkasyoblenergo.json" },
+    "poltava":       { "name": "Полтавська область",     "url": "https://raw.githubusercontent.com/yaroslav2901/OE_OUTAGE_DATA/main/data/Poltavaoblenergo.json" },
+    "kharkiv":       { "name": "Харківська область",     "url": "https://raw.githubusercontent.com/yaroslav2901/OE_OUTAGE_DATA/main/data/Kharkivoblenerho.json" },
+    "rivne":         { "name": "Рівненська область",     "url": "https://raw.githubusercontent.com/yaroslav2901/OE_OUTAGE_DATA/main/data/Rivneoblenergo.json" },
+    "dnipro-cek":    { "name": "Дніпро (ЦЕК)",           "url": "https://raw.githubusercontent.com/szheliab/DNIPRO_CEK_PARSER/main/out/cek.json" }
+  }
+}
