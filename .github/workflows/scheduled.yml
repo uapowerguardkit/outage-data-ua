@@ -157,10 +157,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(needs.fetch-and-parse.outputs.regions) }}
+        region: ${{ fromJSON(needs.fetch-and-parse.outputs.regions) }}
     env:
       REGION: ${{ matrix.region }}
-      RENDER_HASH: ${{ matrix.contentHash }}
       RENDER_OUTPUT: rendered
     steps:
       - name: Checkout repository
@@ -260,7 +259,7 @@ jobs:
       - name: Apply verified image artifacts
         if: steps.download-images.outcome == 'success'
         env:
-          RENDER_PLAN: ${{ needs.fetch-and-parse.outputs.regions }}
+          RENDER_REGIONS: ${{ needs.fetch-and-parse.outputs.regions }}
         shell: bash
         run: |
           set -euo pipefail
