@@ -11,10 +11,6 @@ on:
         required: false
         type: string
 
-concurrency:
-  group: scheduled-pipeline-${{ github.ref }}
-  cancel-in-progress: false
-
 jobs:
   # Job 1: Fetch and parse HTML for all regions
   fetch-and-parse:
@@ -216,7 +212,7 @@ jobs:
         with:
           name: images-${{ matrix.region }}
           path: images/${{ matrix.region }}/
-          retention-days: 7
+          retention-days: 1
 
   # Job 3: Commit all changes (JSON + images) in a single commit
   commit-all:
@@ -230,8 +226,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
-          fetch-depth: 2
+          fetch-depth: 1
 
       - name: Download JSON data artifact
         uses: actions/download-artifact@v4
@@ -295,48 +290,47 @@ jobs:
             fi
           done
 
-      - name: Publish the latest schedule snapshot
+      - name: Commit and push all changes
         shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
+          echo "[INFO] Preparing to commit all changes (JSON + images) to ${TARGET_BRANCH}"
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
-          git add -A -- data/
-          if [ -d images ] || [ -n "$(git ls-tree HEAD -- images)" ]; then
-            git add -A -- images/
-          fi
+          echo "[INFO] Changed files:"
+          git status --porcelain || true
+
+          # Add all JSON and image files
+          git add data/*.json 2>/dev/null || true
+          git add images/** 2>/dev/null || true
+
           if git diff --cached --quiet; then
-            echo "No schedule changes to publish."
+            echo "[INFO] No changes detected — skipping commit"
             exit 0
           fi
 
-          data_commit="$GITHUB_SHA"
-          commit_marker="Outage-Snapshot: true"
-          if [ "$(git show -s --format='%ae' HEAD)" = "$(git config user.email)" ] &&
-             [ "$(git show -s --format='%(trailers:key=Outage-Snapshot,valueonly)' HEAD)" = "true" ] &&
-             git rev-parse --verify --quiet HEAD^ >/dev/null &&
-             ! git rev-parse --verify --quiet HEAD^2 >/dev/null &&
-             git diff --quiet HEAD^ HEAD -- . ':(exclude)images/'; then
-            data_commit=$(git rev-parse HEAD^)
-          fi
+          echo "[INFO] Staged files:"
+          git diff --name-only --cached
 
-          # Keep JSON in the permanent history, with the current PNGs in a replaceable tip.
-          snapshot_tree=$(git write-tree)
-          temp_dir=$(mktemp -d)
-          trap 'rm -rf "$temp_dir"' EXIT
-          data_index="$temp_dir/data.index"
-          GIT_INDEX_FILE="$data_index" git read-tree "$snapshot_tree"
-          GIT_INDEX_FILE="$data_index" git rm -qr --cached --ignore-unmatch -- images/
-          data_tree=$(GIT_INDEX_FILE="$data_index" git write-tree)
-          if [ "$data_tree" != "$(git rev-parse "$data_commit^{tree}")" ]; then
-            data_commit=$(git commit-tree "$data_tree" -p "$data_commit" \
-              -m "chore: record schedule JSON — run #${GITHUB_RUN_ID}")
-          fi
-          snapshot_commit=$(git commit-tree "$snapshot_tree" -p "$data_commit" \
-            -m "chore: publish current schedule images — run #${GITHUB_RUN_ID}" -m "$commit_marker")
+          commit_msg="chore: update schedules and images — run #${GITHUB_RUN_ID}"
+          git commit -m "$commit_msg"
 
-          # An older run must never replace a snapshot or code published since it started.
-          git push --force-with-lease="refs/heads/${TARGET_BRANCH}:${GITHUB_SHA}" \
-            origin "$snapshot_commit:refs/heads/${TARGET_BRANCH}"
+          # Retry push up to 3 times
+          for attempt in 1 2 3; do
+            if git push origin HEAD:"$TARGET_BRANCH"; then
+              echo "[OK] Pushed all updates to $TARGET_BRANCH"
+              exit 0
+            fi
+            echo "[WARN] Push failed (attempt $attempt). Fetching and rebasing..."
+            git fetch origin "$TARGET_BRANCH" --depth=1
+            git rebase "origin/$TARGET_BRANCH" || true
+            sleep $((attempt*2))
+          done
+
+          echo "[ERROR] Failed to push changes after retries" >&2
+          exit 1
