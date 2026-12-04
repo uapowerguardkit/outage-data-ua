@@ -86,3 +86,60 @@ test('planner uses the last successfully published hash per region and retains P
   assert.equal(await readFile(path.join(dir, 'images', 'kyiv', images[0]), 'utf8'), 'previous PNG');
   assert.deepEqual(await plan(), []);
 });
+
+test('a diff from the published JSON survives a failed render and is required on the retried PNGs', async t => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'outage-render-diff-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const publishedData = path.join(dir, 'published');
+  await mkdir(publishedData);
+  await mkdir(path.join(dir, 'data'));
+  const regionId = 'kyiv';
+  const filename = `${regionId}.json`;
+  const group = 'GPV45.1';
+  const day = fixture.fact.today;
+  const snapshot = (state, contentHash) => JSON.stringify({
+    ...fixture, regionId, meta: { contentHash },
+    fact: { today: day, data: { [day]: { [group]: { 1: state } } } },
+    lastUpdateStatus: { ok: true },
+  });
+  const latest = snapshot('first', 'current');
+  await writeFile(path.join(publishedData, filename), snapshot('yes', 'previous'));
+  await writeFile(path.join(dir, 'data', filename), latest);
+  const output = path.join(dir, 'workflow-output');
+  const run = (...args) => execFileSync(process.execPath, [planner, ...args], {
+    cwd: dir,
+    env: {
+      ...process.env, REGION: regionId, PUBLISHED_DATA_DIR: publishedData, GITHUB_OUTPUT: output,
+      RENDER_REGIONS: JSON.stringify([regionId]), RENDER_OUTPUT: 'rendered-artifacts',
+    },
+    stdio: 'pipe',
+  });
+
+  run();
+  const diffFile = path.join(dir, 'data', 'schedule-diffs', filename);
+  const savedDiff = await readFile(diffFile, 'utf8');
+  assert.deepEqual(JSON.parse(savedDiff), { '2026-10-30': { [group]: { 0: 'added' } } });
+
+  // The current JSON and diff were published while the PNG artifact was missing.
+  await writeFile(path.join(publishedData, filename), latest);
+  await mkdir(path.join(publishedData, 'schedule-diffs'));
+  await writeFile(path.join(publishedData, 'schedule-diffs', filename), savedDiff);
+  await writeFile(output, '');
+  run();
+  assert.equal(await readFile(diffFile, 'utf8'), savedDiff);
+  assert.equal(await readFile(output, 'utf8'), 'regions=["kyiv"]\n');
+
+  const rendered = path.join(dir, 'rendered-artifacts', regionId);
+  const destination = path.join(dir, 'images', regionId);
+  await writeImages(rendered, 'new PNG');
+  await writeImages(destination, 'previous PNG');
+  await stampRender(rendered, 'current', images);
+  run('--apply');
+  assert.equal(await readFile(path.join(destination, images[0]), 'utf8'), 'previous PNG');
+  run('--stamp');
+  run('--apply');
+  assert.equal(await readFile(path.join(destination, images[0]), 'utf8'), 'new PNG');
+  await writeFile(output, '');
+  run();
+  assert.equal(await readFile(output, 'utf8'), 'regions=[]\n');
+});

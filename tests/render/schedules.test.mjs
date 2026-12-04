@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { test, before, after } from 'node:test';
-import { mkdtemp, readFile, writeFile, rm, stat } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, writeFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startStaticServer, createBrowser, renderPage } from '../../scripts/lib/renderer.mjs';
+import { compareSchedules } from '../../scripts/lib/schedule-diff.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const incident = JSON.parse(await readFile(new URL('../fixtures/kyiv-midnight.json', import.meta.url), 'utf8'));
@@ -23,14 +24,18 @@ after(async () => {
   if (server) await new Promise(resolve => server.close(resolve));
 });
 
-async function view(template, data, check, day = 'today') {
+async function view(template, data, check, day = 'today', diff) {
   // Date rendering must be independent of the host/browser timezone.
   const context = await browser.newContext({ locale: 'en-US', timezoneId: 'America/Los_Angeles' });
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   try {
-    await page.addInitScript(({ data, gpv }) => { window.__SCHEDULE__ = data; window.__GPV_KEY__ = gpv; }, { data, gpv });
+    await page.addInitScript(({ data, gpv, diff }) => {
+      window.__SCHEDULE__ = data;
+      window.__GPV_KEY__ = gpv;
+      window.__SCHEDULE_DIFF__ = diff;
+    }, { data, gpv, diff });
     await page.goto(`${baseURL}/templates/html/${template}?day=${day}`);
     const selector = template === 'summary-item.html' ? '.summary-card' : template === 'groups-template.html' || template === 'week-template.html' ? '#matrix' : '#today';
     await page.waitForSelector(`${selector}[data-schedule-ready="true"]`, { timeout: 3000 });
@@ -165,6 +170,68 @@ test('full and week templates report completed rendering', async () => {
       assert.equal(await page.locator('#matrix[data-schedule-ready="true"]').count(), 1);
     });
   }
+});
+
+test('original daily templates mark the correct halves and keep dates separate', async () => {
+  const tomorrow = today + 86400;
+  const data = (firstDay, nextDay) => ({ ...incident, lastUpdateStatus: { ok: true }, fact: {
+    ...incident.fact, data: { [today]: { [gpv]: firstDay }, [tomorrow]: { [gpv]: nextDay } },
+  } });
+  const previous = data({ ...allYes(), 1: 'first' }, { ...allYes(), 2: 'no' });
+  const current = data({ ...allYes(), 1: 'second' }, allYes());
+  const diff = compareSchedules(previous, current);
+  const assertLegend = async page => assert.deepEqual(await page.locator('.legend-schedule-change').allTextContents(), [
+    '+Додано відключення', '−Відключення скасовано',
+  ]);
+
+  for (const template of ['full-template.html', 'emergency-template.html']) {
+    await view(template, current, async page => {
+      const [firstDay, nextDay] = await page.locator('#today tbody tr').all();
+      const cell = firstDay.locator('td').first();
+      const first = cell.locator('.change-removed[data-half="first"]');
+      const second = cell.locator('.change-added[data-half="second"]');
+      assert.equal(await first.textContent(), '−');
+      assert.equal(await second.textContent(), '+');
+      const left = await first.boundingBox();
+      const right = await second.boundingBox();
+      assert.equal(right.x, left.x + left.width);
+      assert.equal(right.width, left.width);
+      const cancelled = nextDay.locator('td').nth(1).locator('.change-removed[data-half="whole"]');
+      assert.equal(await cancelled.textContent(), '−');
+      assert.equal(await page.locator('#matrix .schedule-change').count(), 0);
+      await assertLegend(page);
+    }, 'today', diff);
+  }
+
+  await view('groups-template.html', current, async page => {
+    assert.equal(await page.locator('.schedule-change').count(), 2);
+    await assertLegend(page);
+  }, 'today', diff);
+  await view('groups-template.html', current, async page => {
+    assert.equal(await page.locator('.schedule-change.change-removed[data-half="whole"]').count(), 1);
+    assert.equal(await page.locator('.schedule-change.change-added').count(), 0);
+  }, 'tomorrow', diff);
+});
+
+test('PNG renderer reads the diff for a daily template only', async t => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'outage-render-diff-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const jsonPath = path.join(dir, 'kyiv.json');
+  await writeFile(jsonPath, JSON.stringify(withSchedule({ ...allYes(), 1: 'first' })));
+  await mkdir(path.join(dir, 'schedule-diffs'));
+  const diffFile = path.join(dir, 'schedule-diffs', 'kyiv.json');
+  await writeFile(diffFile, JSON.stringify({ '2026-10-30': { [gpv]: { 0: 'added' } } }));
+  async function render(template, name) {
+    const outPath = path.join(dir, `${name}.png`);
+    await renderPage({ browser, baseURL, projectRoot: root, htmlPath: path.join(root, 'templates/html', template),
+      jsonPath, gpvKey: gpv, outPath, theme: 'light', deviceScaleFactor: 1 });
+    return readFile(outPath);
+  }
+  const dailyWith = await render('emergency-template.html', 'daily-with');
+  const summaryWith = await render('summary-item.html', 'summary-with');
+  await rm(diffFile);
+  assert.notDeepEqual(await render('emergency-template.html', 'daily-without'), dailyWith);
+  assert.deepEqual(await render('summary-item.html', 'summary-without'), summaryWith);
 });
 
 test('PNG renderer accepts explicit empty states and rejects uninitialized summary markup', async () => {

@@ -2,7 +2,7 @@ name: Scheduled Pipeline
 permissions:
   contents: read
 
-# A run must plan against the last published JSON and image state for its ref.
+# Share this queue with squash-main.yml so each run sees the last published snapshot.
 concurrency:
   group: outage-data-pipeline-${{ github.ref }}
   queue: max
@@ -105,6 +105,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # Snapshot the published files before the parser replaces the regional JSON.
+          cp -R data "$RUNNER_TEMP/published-schedules"
           echo "[INFO] Parsing outputs/*.html into data/*.json via Node batch parser"
           node scripts/batch_parse.mjs
 
@@ -134,7 +136,7 @@ jobs:
 
       - name: Plan regional image renders
         id: plan-render
-        run: node scripts/plan_render.mjs
+        run: PUBLISHED_DATA_DIR="$RUNNER_TEMP/published-schedules" node scripts/plan_render.mjs
 
       - name: Test schedule rendering in Chromium
         if: steps.plan-render.outputs.regions != '[]'
@@ -144,7 +146,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: json-data
-          path: data/*.json
+          path: data/
           retention-days: 1
           if-no-files-found: error
 

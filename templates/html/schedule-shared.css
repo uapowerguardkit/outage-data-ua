@@ -146,6 +146,23 @@ tbody th.schedule-missing {
 tbody td { text-align: center; }
 tbody td .cell-icon { width: 20px; height: 20px; display: inline-block; margin-top: 3px; }
 
+/* Outage revisions occupy the matching half of the hourly cell. */
+td:has(> .schedule-change) { position: relative; }
+td:has(> .schedule-change) > .cell-icon { position: relative; z-index: 1; transform: translateY(-4px); }
+.schedule-change {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  pointer-events: none;
+}
+.schedule-change[data-half="first"] { right: 50%; }
+.schedule-change[data-half="second"] { left: 50%; }
+.change-added { background: #ffc4c2; color: #961c21; }
+.change-removed { background: #bbebcb; color: #075529; }
+.schedule-change, .legend-schedule-change .legend-box { font-size: 14px; font-weight: 700; }
+
 /* Weekly matrix: highlight today's row */
 #matrix tbody tr.is-today { border-top-color: var(--today-border) !important;}
 #matrix tbody tr.is-today th,

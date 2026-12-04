@@ -2,6 +2,9 @@ import http from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import url from 'node:url';
+import { readJsonIfPresent, scheduleDiffPath } from './schedule-diff.mjs';
+
+const dailyTemplates = new Set(['full-template.html', 'emergency-template.html', 'groups-template.html']);
 
 export async function ensureExists(p) {
     try { await stat(p); } catch (e) { return false; }
@@ -84,10 +87,14 @@ export async function renderPage({
             throw new Error(`Failed to parse JSON: ${e?.message || e}`);
         }
 
-        await page.addInitScript(({ data, gpv }) => {
+        const scheduleDiff = dailyTemplates.has(path.basename(htmlPath))
+            ? await readJsonIfPresent(scheduleDiffPath(path.dirname(jsonPath), path.basename(jsonPath, '.json')))
+            : null;
+        await page.addInitScript(({ data, gpv, scheduleDiff }) => {
             window.__SCHEDULE__ = data;
             if (gpv) window.__GPV_KEY__ = gpv;
-        }, { data: scheduleData, gpv: gpvKey });
+            if (scheduleDiff) window.__SCHEDULE_DIFF__ = scheduleDiff;
+        }, { data: scheduleData, gpv: gpvKey, scheduleDiff });
 
         const relHtml = path.relative(projectRoot, htmlPath).split(path.sep).join('/');
         const urlToOpen = `${baseURL}/${relHtml}?theme=${theme}${dayArg ? `&day=${dayArg}` : ''}`;
