@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const squash = fileURLToPath(new URL('../scripts/squash-main.sh', import.meta.url));
 const publish = fileURLToPath(new URL('../scripts/publish-schedules.sh', import.meta.url));
+const planner = fileURLToPath(new URL('../scripts/plan_render.mjs', import.meta.url));
 const testEnv = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, env: testEnv, encoding: 'utf8', stdio: 'pipe' }).trim();
 const shell = (cwd, env, ...args) => execFileSync('bash', args, {
@@ -73,6 +74,53 @@ test('weekly squash accepts a shallow checkout, previews safely, and preserves t
   assert.equal(git(origin, 'rev-parse', 'main^{tree}'), tree);
   assert.match(shell(checkout, { INITIAL_COMMIT: initial }, squash, '--apply'), /No squash needed/);
   assert.equal(git(origin, 'rev-parse', 'main'), snapshot);
+});
+
+test('a shallow scheduled run compares against the squashed snapshot and publishes the new diff', async t => {
+  const { dir, origin, work, initial, write } = await repository(t);
+  const day = Date.parse('2026-12-04T00:00:00+02:00') / 1000;
+  const group = 'GPV1.2';
+  const diffPath = 'data/schedule-diffs/kyiv.json';
+  const pngPath = 'images/kyiv/gpv-all-today.png';
+  const schedule = (secondHour, contentHash) => JSON.stringify({
+    regionId: 'kyiv',
+    fact: { today: day, data: { [day]: { [group]: { 1: 'yes', 2: secondHour } } } },
+    preset: { data: { [group]: {} }, time_zone: { 1: ['00-01'], 2: ['01-02'] } },
+    meta: { contentHash },
+  });
+  const savedDiff = JSON.stringify({ '2026-12-04': { [group]: { 30: 'removed' } } });
+  await write('README.md', 'updated code');
+  git(work, 'commit', '-am', 'Update checkout');
+  await mkdir(path.join(work, 'data/schedule-diffs'));
+  await write('data/kyiv.json', schedule('no', 'published'));
+  await write(diffPath, savedDiff);
+  await write(pngPath, 'published PNG');
+  shell(work, { GITHUB_RUN_ID: '44' }, publish);
+  shell(work, { INITIAL_COMMIT: initial }, squash, '--apply');
+  const snapshot = git(origin, 'rev-parse', 'main');
+  assert.equal(git(origin, 'show', `main:${diffPath}`), savedDiff);
+  assert.equal(git(origin, 'show', `main:${pngPath}`), 'published PNG');
+
+  const checkout = path.join(dir, 'scheduled');
+  git(dir, 'clone', '--no-local', '--depth=1', origin, checkout);
+  assert.equal(git(checkout, 'rev-parse', 'HEAD'), snapshot);
+  assert.equal(git(checkout, 'rev-list', '--count', 'HEAD'), '1');
+  const publishedData = path.join(dir, 'published-data');
+  await cp(path.join(checkout, 'data'), publishedData, { recursive: true });
+  await writeFile(path.join(checkout, 'data/kyiv.json'), schedule('second', 'fresh'));
+  execFileSync(process.execPath, [planner], {
+    cwd: checkout, env: { ...testEnv, REGION: 'kyiv', PUBLISHED_DATA_DIR: publishedData }, stdio: 'pipe',
+  });
+  assert.deepEqual(JSON.parse(await readFile(path.join(checkout, diffPath), 'utf8')), {
+    '2026-12-04': { [group]: { 60: 'removed' } },
+  });
+  await writeFile(path.join(checkout, pngPath), 'updated PNG');
+  shell(checkout, { GITHUB_RUN_ID: '45' }, publish);
+  assert.equal(git(origin, 'rev-parse', 'main^'), snapshot);
+  assert.equal(git(origin, 'show', `main:${pngPath}`), 'updated PNG');
+  assert.deepEqual(git(origin, 'diff', '--name-only', snapshot, 'main').split('\n'), [
+    'data/kyiv.json', diffPath, pngPath,
+  ]);
 });
 
 test('weekly squash rejects a wrong root or a main that moved before the push', async t => {
