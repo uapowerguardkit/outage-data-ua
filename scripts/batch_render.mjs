@@ -36,7 +36,7 @@ const onlyRegion = args.region || null; // regionId or file stem
 const specificFiles = args.files ? args.files.split(',').map(f => f.trim()).filter(Boolean) : null;
 
 const dataDir = path.join(projectRoot, 'data');
-const imagesDir = path.join(projectRoot, 'images');
+const imagesDir = path.resolve(projectRoot, args['output-dir'] || 'images');
 const templateFull = path.join(projectRoot, 'templates', 'html', 'full-template.html');
 const templateEmergency = path.join(projectRoot, 'templates', 'html', 'emergency-template.html');
 const templateWeek = path.join(projectRoot, 'templates', 'html', 'week-template.html');
