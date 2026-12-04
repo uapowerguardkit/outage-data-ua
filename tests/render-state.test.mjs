@@ -65,19 +65,22 @@ test('planner uses the last successfully published hash per region and retains P
   await writeJson('kyiv', 'saved', '2026-12-04T08:05:00Z');
   assert.deepEqual(await plan(), []);
   await writeJson('odesa', 'changed', '2026-12-04T08:05:00Z');
-  const changes = [{ region: 'odesa', contentHash: 'changed' }];
+  const changes = ['odesa'];
   assert.deepEqual(await plan(), changes);
 
-  run(['--apply'], { RENDER_PLAN: JSON.stringify(changes) });
+  run(['--apply'], { RENDER_REGIONS: JSON.stringify(changes) });
   const odesa = path.join(dir, 'images', 'odesa');
   assert.equal(await readFile(path.join(odesa, images[0]), 'utf8'), 'previous PNG');
   assert.deepEqual(await plan(), changes);
 
   const rendered = path.join(dir, 'rendered-artifacts', 'odesa');
   await writeImages(rendered, 'new PNG');
-  assert.throws(() => run(['--stamp'], { REGION: 'odesa', RENDER_HASH: 'wrong', RENDER_OUTPUT: 'rendered-artifacts' }));
-  run(['--stamp'], { REGION: 'odesa', RENDER_HASH: 'changed', RENDER_OUTPUT: 'rendered-artifacts' });
-  run(['--apply'], { RENDER_PLAN: JSON.stringify(changes) });
+  await stampRender(rendered, 'wrong', images);
+  run(['--apply'], { RENDER_REGIONS: JSON.stringify(changes) });
+  assert.equal(await readFile(path.join(odesa, images[0]), 'utf8'), 'previous PNG');
+
+  run(['--stamp'], { REGION: 'odesa', RENDER_OUTPUT: 'rendered-artifacts' });
+  run(['--apply'], { RENDER_REGIONS: JSON.stringify(changes) });
   assert.equal(await readFile(path.join(odesa, images[0]), 'utf8'), 'new PNG');
   assert.equal(JSON.parse(await readFile(path.join(odesa, renderStateFile), 'utf8')).contentHash, 'changed');
   assert.equal(await readFile(path.join(dir, 'images', 'kyiv', images[0]), 'utf8'), 'previous PNG');

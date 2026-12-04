@@ -2,7 +2,7 @@ import { appendFile, copyFile, mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expectedImages, needsRender, renderStateFile, stampRender } from './lib/render-state.mjs';
 
-const { REGION, REGION_SOURCES_JSON = '{}', GITHUB_OUTPUT, RENDER_HASH, RENDER_PLAN, RENDER_OUTPUT = 'rendered' } = process.env;
+const { REGION, REGION_SOURCES_JSON = '{}', GITHUB_OUTPUT, RENDER_REGIONS, RENDER_OUTPUT = 'rendered' } = process.env;
 const action = process.argv[2];
 const published = 'images';
 
@@ -21,13 +21,13 @@ async function renderInput(region) {
 
 if (action === '--stamp') {
   const input = await renderInput(REGION);
-  if (!input || input.contentHash !== RENDER_HASH) throw new Error(`Render input changed for ${REGION}`);
+  if (!input) throw new Error(`Invalid render input for ${REGION}`);
   await stampRender(path.join(RENDER_OUTPUT, REGION), input.contentHash, input.files);
 } else if (action === '--apply') {
-  for (const { region, contentHash } of JSON.parse(RENDER_PLAN)) {
+  for (const region of JSON.parse(RENDER_REGIONS)) {
     const input = await renderInput(region);
     const source = path.join('rendered-artifacts', region);
-    if (!input || input.contentHash !== contentHash || await needsRender(source, contentHash, input.files)) {
+    if (!input || await needsRender(source, input.contentHash, input.files)) {
       console.warn(`[WARN] Keeping the previous PNGs for ${region}`);
       continue;
     }
@@ -47,9 +47,9 @@ if (action === '--stamp') {
       return null;
     });
     if (input && await needsRender(path.join(published, region), input.contentHash, input.files)) {
-      plan.push({ region, contentHash: input.contentHash });
+      plan.push(region);
     }
   }
-  console.log(`[INFO] Render regions: ${plan.map(({ region }) => region).join(', ') || '(none)'}`);
+  console.log(`[INFO] Render regions: ${plan.join(', ') || '(none)'}`);
   if (GITHUB_OUTPUT) await appendFile(GITHUB_OUTPUT, `regions=${JSON.stringify(plan)}\n`);
 }
