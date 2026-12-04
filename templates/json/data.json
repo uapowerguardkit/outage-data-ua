@@ -1,0 +1,21 @@
+{
+  "regionId": "<machine-readable-id>",
+  "regionAffiliation": null,
+  "lastUpdated": null,
+  "fact": null,
+  "preset": null,
+  "attention": null,
+  "lastUpdateStatus": {
+    "status": "idle",
+    "ok": true,
+    "code": null,
+    "message": null,
+    "at": null,
+    "attempt": 0
+  },
+  "meta": {
+    "schemaVersion": "1.0.0",
+    "contentHash": null,
+    "attentionHash": null
+  }
+}
