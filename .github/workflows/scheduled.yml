@@ -15,6 +15,10 @@ on:
         description: 'Optional: process only this region id (must match a key in REGION_SOURCES_JSON)'
         required: false
         type: string
+      force_render:
+        description: 'Regenerate PNGs even when the schedule is unchanged'
+        type: boolean
+        default: false
 
 jobs:
   # Job 1: Fetch and parse HTML for all regions
@@ -136,6 +140,8 @@ jobs:
 
       - name: Plan regional image renders
         id: plan-render
+        env:
+          FORCE_RENDER: ${{ inputs.force_render }}
         run: PUBLISHED_DATA_DIR="$RUNNER_TEMP/published-schedules" node scripts/plan_render.mjs
 
       - name: Test schedule rendering in Chromium

@@ -3,7 +3,10 @@ import path from 'node:path';
 import { expectedImages, needsRender, renderStateFile, stampRender } from './lib/render-state.mjs';
 import { compareSchedules, readJsonIfPresent, scheduleDiffHash, scheduleDiffPath } from './lib/schedule-diff.mjs';
 
-const { REGION, REGION_SOURCES_JSON = '{}', GITHUB_OUTPUT, RENDER_REGIONS, RENDER_OUTPUT = 'rendered', PUBLISHED_DATA_DIR } = process.env;
+const {
+  REGION, REGION_SOURCES_JSON = '{}', GITHUB_OUTPUT, RENDER_REGIONS, RENDER_OUTPUT = 'rendered',
+  PUBLISHED_DATA_DIR, FORCE_RENDER,
+} = process.env;
 const action = process.argv[2];
 const published = 'images';
 const dataDir = 'data';
@@ -63,7 +66,8 @@ if (action === '--stamp') {
       console.warn(`[WARN] No JSON available for ${region}`);
       return null;
     });
-    if (input && await needsRender(path.join(published, region), input.contentHash, input.files, input.diffHash)) {
+    if (input && (FORCE_RENDER === 'true' ||
+        await needsRender(path.join(published, region), input.contentHash, input.files, input.diffHash))) {
       plan.push(region);
     }
   }

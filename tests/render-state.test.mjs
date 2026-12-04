@@ -50,9 +50,9 @@ test('planner uses the last successfully published hash per region and retains P
     env: { ...process.env, REGION: '', GITHUB_OUTPUT: output, REGION_SOURCES_JSON: JSON.stringify(sources), ...flags },
     stdio: 'pipe',
   });
-  const plan = async () => {
+  const plan = async (flags = {}) => {
     await writeFile(output, '');
-    run();
+    run([], flags);
     return JSON.parse((await readFile(output, 'utf8')).match(/^regions=(.*)$/m)[1]);
   };
 
@@ -64,6 +64,8 @@ test('planner uses the last successfully published hash per region and retains P
   }
   await writeJson('kyiv', 'saved', '2026-12-04T08:05:00Z');
   assert.deepEqual(await plan(), []);
+  assert.deepEqual(await plan({ REGION: 'kyiv', FORCE_RENDER: 'true' }), ['kyiv']);
+  assert.deepEqual(await plan({ REGION: 'kyiv', FORCE_RENDER: 'false' }), []);
   await writeJson('odesa', 'changed', '2026-12-04T08:05:00Z');
   const changes = ['odesa'];
   assert.deepEqual(await plan(), changes);
