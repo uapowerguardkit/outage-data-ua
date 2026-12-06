@@ -3,14 +3,18 @@ import path from 'node:path';
 
 export const renderStateFile = 'render-state.json';
 
+export function diffImageName(file) {
+  return file.replace(/\.png$/i, '-diff.png');
+}
+
 export function expectedImages(data) {
   const groups = Object.keys(data?.preset?.data ?? {}).filter(key => /^GPV\d+\.\d+$/i.test(key));
   if (!groups.length) return [];
-  const variants = ['', '-emergency', '-week', '-summary'];
+  const daily = ['gpv-all-today.png', 'gpv-all-tomorrow.png'];
+  const variants = ['', '-emergency', '-week', '-summary', '-diff', '-emergency-diff'];
   return [
     ...groups.flatMap(key => variants.map(variant => key.replace(/^GPV(\d+)\.(\d+)$/i, `gpv-$1-$2${variant}.png`))),
-    'gpv-all-today.png',
-    'gpv-all-tomorrow.png',
+    ...daily, ...daily.map(diffImageName),
   ];
 }
 

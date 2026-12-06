@@ -213,7 +213,7 @@ test('original daily templates mark the correct halves and keep dates separate',
   }, 'tomorrow', diff);
 });
 
-test('PNG renderer reads the diff for a daily template only', async t => {
+test('daily PNG pairs keep highlights in the diff file and reuse the plain PNG when empty', async t => {
   const dir = await mkdtemp(path.join(tmpdir(), 'outage-render-diff-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const jsonPath = path.join(dir, 'kyiv.json');
@@ -221,17 +221,26 @@ test('PNG renderer reads the diff for a daily template only', async t => {
   await mkdir(path.join(dir, 'schedule-diffs'));
   const diffFile = path.join(dir, 'schedule-diffs', 'kyiv.json');
   await writeFile(diffFile, JSON.stringify({ '2026-10-30': { [gpv]: { 0: 'added' } } }));
-  async function render(template, name) {
+  async function render(template, name, { pair = false, ...options } = {}) {
     const outPath = path.join(dir, `${name}.png`);
+    const diffOutPath = pair ? path.join(dir, `${name}-diff.png`) : undefined;
     await renderPage({ browser, baseURL, projectRoot: root, htmlPath: path.join(root, 'templates/html', template),
-      jsonPath, gpvKey: gpv, outPath, theme: 'light', deviceScaleFactor: 1 });
-    return readFile(outPath);
+      jsonPath, outPath, diffOutPath, theme: 'light', deviceScaleFactor: 1, ...options });
+    return pair ? Promise.all([readFile(outPath), readFile(diffOutPath)]) : readFile(outPath);
   }
-  const dailyWith = await render('emergency-template.html', 'daily-with');
-  const summaryWith = await render('summary-item.html', 'summary-with');
+  const [dailyPlain, dailyDiff] = await render('emergency-template.html', 'daily', { pair: true, gpvKey: gpv });
+  assert.notDeepEqual(dailyDiff, dailyPlain);
+  assert.deepEqual(await render('emergency-template.html', 'daily-explicit', { highlightChanges: true, gpvKey: gpv }), dailyDiff);
+  const [groupsPlain, groupsDiff] = await render('groups-template.html', 'groups-today', { pair: true });
+  assert.notDeepEqual(groupsDiff, groupsPlain);
+  const [tomorrowPlain, tomorrowDiff] = await render('groups-template.html', 'groups-tomorrow', { pair: true, dayArg: 'tomorrow' });
+  assert.deepEqual(tomorrowDiff, tomorrowPlain);
+  const summaryWith = await render('summary-item.html', 'summary-with', { highlightChanges: true, gpvKey: gpv });
   await rm(diffFile);
-  assert.notDeepEqual(await render('emergency-template.html', 'daily-without'), dailyWith);
-  assert.deepEqual(await render('summary-item.html', 'summary-without'), summaryWith);
+  const [emptyPlain, emptyDiff] = await render('emergency-template.html', 'daily-empty', { pair: true, gpvKey: gpv });
+  assert.deepEqual(emptyPlain, dailyPlain);
+  assert.deepEqual(emptyDiff, dailyPlain);
+  assert.deepEqual(await render('summary-item.html', 'summary-without', { gpvKey: gpv }), summaryWith);
 });
 
 test('PNG renderer accepts explicit empty states and rejects uninitialized summary markup', async () => {

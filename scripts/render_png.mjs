@@ -2,6 +2,7 @@
 // Usage examples:
 //   node scripts/render_png.mjs --json data/kyiv-region.json --gpv GPV1.2 --out images/kyiv-region/gpv-1-2.png
 //   node scripts/render_png.mjs --json data/odesa.json --gpv GPV3.1 --html templates/html/full-template.html --out images/odesa/gpv-3-1.png
+//   node scripts/render_png.mjs --diff --out images/kyiv-region/gpv-1-2-diff.png
 //   node scripts/render_png.mjs --theme dark --scale 2            # optional dark theme and higher DPR
 //   node scripts/render_png.mjs --max                             # render at maximum quality (DPR=4 unless --scale provided)
 //
@@ -11,6 +12,7 @@
 
 import path from 'node:path';
 import { ensureExists, startStaticServer, createBrowser, renderPage } from './lib/renderer.mjs';
+import { diffImageName } from './lib/render-state.mjs';
 
 function parseArgs(argv) {
   const args = {};
@@ -30,7 +32,9 @@ const projectRoot = process.cwd();
 
 const htmlPath = path.resolve(args.html || 'templates/html/full-template.html');
 const jsonPath = path.resolve(args.json || 'data/kyiv-region.json');
-const outPath = path.resolve(args.out || 'images/kyiv-region/gpv-1-2.png');
+const highlightChanges = args.diff === true;
+const defaultOut = 'images/kyiv-region/gpv-1-2.png';
+const outPath = path.resolve(args.out || (highlightChanges ? diffImageName(defaultOut) : defaultOut));
 const gpvKey = args.gpv || null; // e.g., GPV1.2
 const dayArg = args.day || null; // e.g., 'tomorrow'
 const theme = (args.theme === 'dark') ? 'dark' : 'light';
@@ -75,6 +79,7 @@ const timeoutMs = Number(args.timeout || 30000);
       htmlPath,
       jsonPath,
       outPath,
+      highlightChanges,
       gpvKey,
       dayArg,
       theme,

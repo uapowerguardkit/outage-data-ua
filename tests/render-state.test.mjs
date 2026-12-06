@@ -25,12 +25,19 @@ test('reuse requires a matching hash and a complete set of public PNG paths', as
   assert.ok(images.includes('gpv-45-1-summary.png'));
   assert.ok(images.includes('gpv-all-today.png'));
   assert.ok(images.includes('gpv-all-tomorrow.png'));
+  assert.deepEqual(images.filter(name => name.endsWith('-diff.png')).sort(), [
+    'gpv-45-1-diff.png', 'gpv-45-1-emergency-diff.png', 'gpv-all-today-diff.png', 'gpv-all-tomorrow-diff.png',
+  ]);
   assert.equal(await needsRender(dir, 'previous', images), true);
   await assert.rejects(stampRender(dir, 'previous', images), /Incomplete render/);
   await writeImages(dir);
   await stampRender(dir, 'previous', images);
   assert.equal(await needsRender(dir, 'previous', images), false);
   assert.equal(await needsRender(dir, 'changed', images), true);
+  await rm(path.join(dir, 'gpv-all-today-diff.png'));
+  assert.equal(await needsRender(dir, 'previous', images), true);
+  await assert.rejects(stampRender(dir, 'previous', images), /Incomplete render/);
+  await writeFile(path.join(dir, 'gpv-all-today-diff.png'), 'png stub');
   await writeFile(path.join(dir, images[0]), '');
   assert.equal(await needsRender(dir, 'previous', images), true);
 });
