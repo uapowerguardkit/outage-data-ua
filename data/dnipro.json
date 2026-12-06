@@ -1,6 +1,6 @@
 {
   "regionId": "dnipro",
-  "lastUpdated": "2026-12-06T01:21:08.896Z",
+  "lastUpdated": "2026-12-06T01:25:52.489Z",
   "fact": {
     "data": {
       "1796508000": {
@@ -7306,20 +7306,20 @@
     "updateFact": "05.12.2026 22:38"
   },
   "attention": {
-    "text": "За розпорядженням НЕК Укренерго в м. Кам'янське застосовуються екстрені відключення. В решті області діють стабілізаційні відключення.\nІндивідуальні графіки за адресою доступні на сайті."
+    "text": "За наказом НЕК Укренерго сьогодні діють стабілізаційні відключення електроенергії.\nІндивідуальні графіки за адресою доступні на сайті."
   },
   "lastUpdateStatus": {
     "status": "parsed",
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-06T01:21:08.896Z",
-    "attempt": 59910
+    "at": "2026-12-06T01:25:52.488Z",
+    "attempt": 59911
   },
   "meta": {
     "schemaVersion": "1.0.0",
     "contentHash": "72555395fe75f2ca2da13fb95646f85f5cad3e0790d740cd3faca900bdff8ca7",
-    "attentionHash": "8283bd64b7c81eec45125cd7b0a5dcf2af3cd89a41494b9c696c47bb48bda190"
+    "attentionHash": "4af3eb0e4712b3fdfd130b7811be6441ac973aa9471aab2cb10eaf8a3fd58fd1"
   },
   "regionAffiliation": "Дніпро та обл."
 }
