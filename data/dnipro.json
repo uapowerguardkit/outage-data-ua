@@ -1,6 +1,6 @@
 {
   "regionId": "dnipro",
-  "lastUpdated": "2026-12-06T09:20:59.447Z",
+  "lastUpdated": "2026-12-06T09:25:57.527Z",
   "fact": {
     "data": {
       "1796508000": {
@@ -7313,8 +7313,8 @@
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-06T09:20:59.447Z",
-    "attempt": 60005
+    "at": "2026-12-06T09:25:57.526Z",
+    "attempt": 60006
   },
   "meta": {
     "schemaVersion": "1.0.0",
