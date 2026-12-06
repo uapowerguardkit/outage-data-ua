@@ -22,6 +22,13 @@ function dateAt(epoch) {
   return Number.isFinite(date.getTime()) ? kyivDate.format(date) : null;
 }
 
+export function scheduleDates(fact) {
+  const today = dateAt(fact?.today);
+  if (!today) return [];
+  const tomorrow = new Date(Date.parse(today) + 86_400_000).toISOString().slice(0, 10);
+  return [today, tomorrow];
+}
+
 function daysByDate(data) {
   return new Map(Object.entries(data?.fact?.data ?? {}).map(([epoch, day]) => [dateAt(epoch), day]));
 }
@@ -61,16 +68,15 @@ function compareGroup(previous, current, saved) {
 
 export function compareSchedules(previous, current, saved = {}) {
   if (current?.lastUpdateStatus?.ok === false) return saved;
-  const today = dateAt(current?.fact?.today);
-  if (!today) return {};
-  const tomorrow = new Date(Date.parse(today) + 86_400_000).toISOString().slice(0, 10);
+  const dates = scheduleDates(current?.fact);
+  if (!dates.length) return {};
   const previousDays = daysByDate(previous);
   const currentDays = daysByDate(current);
   const previousColumns = timeColumns(previous?.preset);
   const currentColumns = timeColumns(current.preset);
   const result = {};
 
-  for (const date of [today, tomorrow]) {
+  for (const date of dates) {
     for (const [group, schedule] of Object.entries(currentDays.get(date) ?? {}).sort()) {
       if (!/^GPV\d+\.\d+$/i.test(group)) continue;
       const changes = compareGroup(

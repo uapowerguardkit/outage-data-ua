@@ -11,6 +11,7 @@ import { readdir, readFile, mkdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startStaticServer, createBrowser, renderPage } from './lib/renderer.mjs';
+import { diffImageName } from './lib/render-state.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(__dirname, '..');
@@ -163,7 +164,7 @@ async function runParallel(tasks, concurrency) {
             await mkdir(path.dirname(outPath), { recursive: true });
             await renderPage({
               browser, baseURL, htmlPath: templateFull, jsonPath: jf, gpvKey: gpv, outPath,
-              theme, deviceScaleFactor, projectRoot
+              diffOutPath: diffImageName(outPath), theme, deviceScaleFactor, projectRoot
             });
             console.log(`[INFO] Rendered FULL ${regionId} ${gpv}`);
           }
@@ -177,7 +178,7 @@ async function runParallel(tasks, concurrency) {
             await mkdir(path.dirname(outPath), { recursive: true });
             await renderPage({
               browser, baseURL, htmlPath: templateEmergency, jsonPath: jf, gpvKey: gpv, outPath,
-              theme, deviceScaleFactor, projectRoot
+              diffOutPath: diffImageName(outPath), theme, deviceScaleFactor, projectRoot
             });
             console.log(`[INFO] Rendered EMERGENCY ${regionId} ${gpv}`);
           }
@@ -221,7 +222,7 @@ async function runParallel(tasks, concurrency) {
           await mkdir(path.dirname(outPath), { recursive: true });
           await renderPage({
             browser, baseURL, htmlPath: templateGroups, jsonPath: jf, outPath,
-            theme, deviceScaleFactor, projectRoot
+            diffOutPath: diffImageName(outPath), theme, deviceScaleFactor, projectRoot
           });
           console.log(`[INFO] Rendered GROUPS/TODAY ${regionId}`);
         }
@@ -236,7 +237,7 @@ async function runParallel(tasks, concurrency) {
           await mkdir(path.dirname(outPath), { recursive: true });
           await renderPage({
             browser, baseURL, htmlPath: templateGroups, jsonPath: jf, outPath,
-            dayArg: 'tomorrow', theme, deviceScaleFactor, projectRoot
+            diffOutPath: diffImageName(outPath), dayArg: 'tomorrow', theme, deviceScaleFactor, projectRoot
           });
           console.log(`[INFO] Rendered GROUPS/TOMORROW ${regionId}`);
         }
