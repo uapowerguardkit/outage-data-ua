@@ -144,10 +144,6 @@ jobs:
           FORCE_RENDER: ${{ inputs.force_render }}
         run: PUBLISHED_DATA_DIR="$RUNNER_TEMP/published-schedules" node scripts/plan_render.mjs
 
-      - name: Test schedule rendering in Chromium
-        if: steps.plan-render.outputs.regions != '[]'
-        run: npm run test:render
-
       - name: Upload JSON data as artifact
         uses: actions/upload-artifact@v4
         with:
@@ -207,6 +203,9 @@ jobs:
         with:
           name: json-data
           path: data/
+
+      - name: Test schedule rendering in Chromium
+        run: npm run test:render
 
       - name: Render images for ${{ matrix.region }}
         run: node scripts/batch_render.mjs --region "$REGION" --output-dir "$RENDER_OUTPUT"
