@@ -19,14 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----
-
-### Additional Disclaimer
-
-This project automatically collects and republishes publicly available information
-about electricity outages in Ukraine. The data provided in this repository
-is offered “as is”, without any guarantees of accuracy, completeness, or
-timeliness. The author is not affiliated with any electricity provider or
-official organization and assumes no responsibility for any consequences
-arising from the use of this data.
