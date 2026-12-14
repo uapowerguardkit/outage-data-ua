@@ -7309,12 +7309,12 @@
     "text": "За наказом НЕК Укренерго сьогодні діють стабілізаційні відключення електроенергії.\nЧастина м. Дніпро та Дніпровський район, м. Марганець - аварійні відключення."
   },
   "lastUpdateStatus": {
-    "status": "parsed",
-    "ok": true,
-    "code": 200,
-    "message": null,
-    "at": "2026-12-14T11:36:18.906Z",
-    "attempt": 62306
+    "status": "error",
+    "ok": false,
+    "code": 422,
+    "message": "Marker `DisconSchedule.fact =` not found in /home/runner/work/outage-data-ua/outage-data-ua/outputs/dnipro.html",
+    "at": "2026-12-14T11:53:11.051Z",
+    "attempt": 62307
   },
   "meta": {
     "schemaVersion": "1.0.0",
