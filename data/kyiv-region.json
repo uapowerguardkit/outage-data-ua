@@ -1,6 +1,6 @@
 {
   "regionId": "kyiv-region",
-  "lastUpdated": "2026-12-14T13:46:15.325Z",
+  "lastUpdated": "2026-12-14T13:51:04.066Z",
   "fact": {
     "data": {
       "1797199200": {
@@ -2705,8 +2705,8 @@
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-14T13:46:15.325Z",
-    "attempt": 62332
+    "at": "2026-12-14T13:51:04.066Z",
+    "attempt": 62333
   },
   "meta": {
     "schemaVersion": "1.0.0",
