@@ -172,6 +172,18 @@ test('full and week templates report completed rendering', async () => {
   }
 });
 
+test('unavailable weekly schedule is reported instead of looking like power on', async () => {
+  const week = Object.fromEntries(Object.keys(incident.preset.days).map(d => [d, {}]));
+  const fixture = { ...incident, preset: { ...incident.preset, data: { [gpv]: week } } };
+  for (const template of ['full-template.html', 'week-template.html']) {
+    await view(template, fixture, async page => {
+      assert.equal(await page.locator('#matrix tbody tr').count(), 7);
+      assert.equal(await page.locator('#matrix .schedule-missing').count(), 7);
+      assert.equal(await page.locator('#matrix tbody td').count(), 0);
+    });
+  }
+});
+
 test('original daily templates mark the correct halves and keep dates separate', async () => {
   const tomorrow = today + 86400;
   const data = (firstDay, nextDay) => ({ ...incident, lastUpdateStatus: { ok: true }, fact: {
