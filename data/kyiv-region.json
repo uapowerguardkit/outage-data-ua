@@ -1,6 +1,6 @@
 {
   "regionId": "kyiv-region",
-  "lastUpdated": "2026-12-15T10:11:10.093Z",
+  "lastUpdated": "2026-12-15T10:16:07.730Z",
   "fact": {
     "data": {
       "1797285600": {
@@ -303,7 +303,7 @@
           "10": "no",
           "11": "first",
           "12": "yes",
-          "13": "second",
+          "13": "yes",
           "14": "no",
           "15": "no",
           "16": "no",
@@ -318,7 +318,7 @@
         }
       }
     },
-    "update": "15.12.2026 11:59",
+    "update": "15.12.2026 12:10",
     "today": 1797285600
   },
   "preset": {
@@ -2695,7 +2695,7 @@
         }
       }
     },
-    "updateFact": "15.12.2026 11:59"
+    "updateFact": "15.12.2026 12:10"
   },
   "attention": {
     "text": "За наказом НЕК Укренерго 15.12 діють стабілізаційні відключення електроенергії.\nВ частині Бучанського району застосовуються екстрені відключення."
@@ -2705,12 +2705,12 @@
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-15T10:11:10.093Z",
-    "attempt": 62577
+    "at": "2026-12-15T10:16:07.729Z",
+    "attempt": 62578
   },
   "meta": {
     "schemaVersion": "1.0.0",
-    "contentHash": "ee17273f64cb849b41c2fdb8b26190a99985aaa2c056f9bc77fec59597188421",
+    "contentHash": "a87591ecac0bb7d8b3d39a1faefbec2d6acd842516c7cd1f153fa9e22dac49c0",
     "attentionHash": "da32a12ff9e752e61bae20fd25e2ab4554cf08e57922db770f3f6d685cc067b9"
   },
   "regionAffiliation": "Київська обл."
