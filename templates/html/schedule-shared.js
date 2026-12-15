@@ -465,10 +465,18 @@
       }
       const th = document.createElement('th');
       th.textContent = dayName; tr.appendChild(th);
+      tbody.appendChild(tr);
+
+      // Blank cells would look like "power on", so a day without any hours is reported explicitly.
+      const hours = schedule[String(dk)];
+      if (!hours || !Object.keys(hours).length) {
+        appendMissingSchedule(tr, tzKeys.length);
+        return;
+      }
 
       tzKeys.forEach(hk => {
         const td = document.createElement('td');
-        const value = schedule?.[String(dk)]?.[String(hk)];
+        const value = hours[String(hk)];
         if (value) {
           td.classList.add('state-' + value);
           const timeLabel = preset.time_zone[String(hk)]?.[0] || '';
@@ -485,7 +493,6 @@
         }
         tr.appendChild(td);
       });
-      tbody.appendChild(tr);
     });
 
     table.appendChild(thead);

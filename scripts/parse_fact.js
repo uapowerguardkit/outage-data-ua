@@ -15,6 +15,10 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const poltava = require('./lib/poltava');
+
+// Regions whose source does not embed DisconSchedule objects.
+const adapters = { poltava: { parseSnapshot: poltava.parseSnapshot, affiliation: 'Полтава та обл.' } };
 
 function parseArgs(argv) {
   const args = {};
@@ -310,6 +314,40 @@ function updateMetaFromExisting(existing, now) {
   return now;
 }
 
+function writeError(args, regionId, code, message) {
+  const existing = loadExisting(args.output);
+  const errObj = updateStatusOnError(existing, regionId, null, code, message);
+  writeFileAtomic(args.output, args.pretty ? JSON.stringify(errObj, null, 2) : JSON.stringify(errObj));
+}
+
+// Snapshot written by the fetcher for a region with its own adapter (see `adapters`).
+function parseWithAdapter(adapter, args, regionId, html) {
+  let parsed;
+  try {
+    parsed = adapter.parseSnapshot(html);
+  } catch (e) {
+    console.error(`[WARN] ${e.message} in ${args.input}`);
+    writeError(args, regionId, 422, `${e.message} in ${args.input}`);
+    return;
+  }
+  const existing = loadExisting(args.output);
+  // A day that could not be read this time keeps its last successfully received schedule.
+  for (const day of parsed.failedDays) {
+    const previous = existing?.fact?.data?.[day];
+    if (previous) parsed.fact.data[day] = previous;
+  }
+  const outObj = buildOutput(regionId, parsed.fact, parsed.preset, parsed.attention);
+  outObj.regionAffiliation = (existing && typeof existing.regionAffiliation === 'string' && existing.regionAffiliation.trim())
+    || adapter.affiliation;
+  const prevAttempt = (existing && existing.lastUpdateStatus && typeof existing.lastUpdateStatus.attempt === 'number') ? existing.lastUpdateStatus.attempt : 0;
+  outObj.lastUpdateStatus.attempt = prevAttempt + 1;
+  outObj.meta.contentHash = sha256(JSON.stringify(parsed.fact) + '|' + JSON.stringify(parsed.preset));
+  const jsonText = args.pretty ? JSON.stringify(outObj, null, 2) : JSON.stringify(outObj);
+  writeFileAtomic(args.output, jsonText);
+  logFactSummary(regionId, parsed.fact);
+  console.log(`[OK] Parsed ${args.region} → ${args.output} (bytes=${jsonText.length})`);
+}
+
 function main() {
   const args = parseArgs(process.argv);
   if (!args.region || !args.input || !args.output) {
@@ -329,6 +367,10 @@ function main() {
   }
 
   const html = readFile(args.input);
+  if (Object.hasOwn(adapters, regionId)) {
+    parseWithAdapter(adapters[regionId], args, regionId, html);
+    return;
+  }
   const factExt = extractDisconObject(html, 'fact');
   if (factExt.error) {
     console.error('[WARN] ' + factExt.error + ` in ${args.input}`);
