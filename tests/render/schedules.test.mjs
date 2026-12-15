@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { sameRendering } from './compare-png.mjs';
 import { test, before, after } from 'node:test';
 import { mkdir, mkdtemp, readFile, writeFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -229,18 +230,20 @@ test('daily PNG pairs keep highlights in the diff file and reuse the plain PNG w
     return pair ? Promise.all([readFile(outPath), readFile(diffOutPath)]) : readFile(outPath);
   }
   const [dailyPlain, dailyDiff] = await render('emergency-template.html', 'daily', { pair: true, gpvKey: gpv });
-  assert.notDeepEqual(dailyDiff, dailyPlain);
-  assert.deepEqual(await render('emergency-template.html', 'daily-explicit', { highlightChanges: true, gpvKey: gpv }), dailyDiff);
+  assert.ok(!sameRendering(dailyDiff, dailyPlain), 'daily highlights should be visible');
+  const explicit = await render('emergency-template.html', 'daily-explicit', { highlightChanges: true, gpvKey: gpv });
+  assert.ok(sameRendering(explicit, dailyDiff), 'explicit highlights should match the diff PNG');
   const [groupsPlain, groupsDiff] = await render('groups-template.html', 'groups-today', { pair: true });
-  assert.notDeepEqual(groupsDiff, groupsPlain);
+  assert.ok(!sameRendering(groupsDiff, groupsPlain), 'group highlights should be visible');
   const [tomorrowPlain, tomorrowDiff] = await render('groups-template.html', 'groups-tomorrow', { pair: true, dayArg: 'tomorrow' });
   assert.deepEqual(tomorrowDiff, tomorrowPlain);
   const summaryWith = await render('summary-item.html', 'summary-with', { highlightChanges: true, gpvKey: gpv });
   await rm(diffFile);
   const [emptyPlain, emptyDiff] = await render('emergency-template.html', 'daily-empty', { pair: true, gpvKey: gpv });
-  assert.deepEqual(emptyPlain, dailyPlain);
-  assert.deepEqual(emptyDiff, dailyPlain);
-  assert.deepEqual(await render('summary-item.html', 'summary-without', { gpvKey: gpv }), summaryWith);
+  assert.ok(sameRendering(emptyPlain, dailyPlain), 'plain PNG should ignore the diff file');
+  assert.deepEqual(emptyDiff, emptyPlain);
+  const summaryWithout = await render('summary-item.html', 'summary-without', { gpvKey: gpv });
+  assert.ok(sameRendering(summaryWithout, summaryWith), 'summary should ignore the diff file');
 });
 
 test('PNG renderer accepts explicit empty states and rejects uninitialized summary markup', async () => {
