@@ -24,7 +24,8 @@ jobs:
   # Job 1: Fetch and parse HTML for all regions
   fetch-and-parse:
     name: Fetch and parse HTML
-    runs-on: ubuntu-latest
+    # Playwright 1.56.1 cannot install Chromium dependencies on Ubuntu 26.04.
+    runs-on: ubuntu-24.04
     outputs:
       regions: ${{ steps.plan-render.outputs.regions }}
       base_sha: ${{ steps.base.outputs.sha }}
@@ -155,7 +156,8 @@ jobs:
   # Job 2: Render only regions that have new visual inputs or missing outputs.
   render-images:
     name: Render ${{ matrix.region }}
-    runs-on: ubuntu-latest
+    # Playwright 1.56.1 cannot install Chromium dependencies on Ubuntu 26.04.
+    runs-on: ubuntu-24.04
     needs: fetch-and-parse
     if: needs.fetch-and-parse.outputs.regions != '[]'
     strategy:
