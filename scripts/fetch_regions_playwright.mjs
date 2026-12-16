@@ -110,7 +110,9 @@ async function fetchPoltavaWithRetry(ctx, url, region) {
     const page = await ctx.newPage();
     try {
       console.log(`[INFO] (PW) Fetching region='${region}' attempt ${attempt}/${MAX_RETRY}`);
-      await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 120_000 });
+      // The requests only need the page origin. Don't wait on unrelated page resources.
+      const response = await page.goto(url, { waitUntil: 'commit', timeout: 15_000 });
+      if (!response?.ok()) throw new Error(`HTTP ${response?.status() ?? 0}`);
       const dates = poltava.requestDates();
       const result = await page.evaluate(poltava.fetchDays, { dates, endpoints: poltava.ENDPOINTS, timeoutMs: 12_000 });
       const html = poltava.buildSnapshot(result);
@@ -121,7 +123,8 @@ async function fetchPoltavaWithRetry(ctx, url, region) {
       }
       console.warn(`[WARN] (PW) Empty schedule for ${today.date} (HTTP ${today.status}) on attempt ${attempt}/${MAX_RETRY}`);
     } catch (e) {
-      console.warn(`[WARN] (PW) Error attempt ${attempt}/${MAX_RETRY} region='${region}': ${e?.name || 'Error'}`);
+      const reason = e?.message?.match(/net::ERR_[A-Z_]+|^HTTP \d+/)?.[0] || e?.name || 'Error';
+      console.warn(`[WARN] (PW) Error attempt ${attempt}/${MAX_RETRY} region='${region}': ${reason}`);
     } finally {
       await page.close();
     }
