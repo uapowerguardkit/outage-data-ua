@@ -67,26 +67,28 @@ function requestDates(now = Date.now()) {
   ];
 }
 
-// Runs inside page.evaluate. Keep it self-contained and bound the entire response, including text().
-async function fetchDays({ dates, endpoints, timeoutMs }) {
+// Fetch the public tables directly. Bound each request including the response body.
+async function fetchDays({ baseUrl, dates = requestDates(), timeoutMs = 12_000 }) {
   async function post(endpoint, date) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const body = new URLSearchParams({ seldate: JSON.stringify({ date_in: date }) });
-      const res = await fetch(endpoint, {
-        method: 'POST', body, credentials: 'same-origin', signal: controller.signal,
-        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+      const res = await fetch(new URL(endpoint, baseUrl), {
+        method: 'POST', body, signal: controller.signal,
+        headers: { 'X-Requested-With': 'XMLHttpRequest', Referer: baseUrl },
       });
       return { date, status: res.status, body: await res.text() };
-    } catch {
+    } catch (error) {
+      const reason = controller.signal.aborted ? 'timeout' : error.cause?.code || error.name;
+      console.warn(`[WARN] Poltava ${endpoint === ENDPOINTS.schedule ? 'schedule' : 'notice'} ${date}: ${reason}`);
       return { date, status: 0, body: '' };
     } finally {
       clearTimeout(timer);
     }
   }
   const requestBothDays = endpoint => Promise.all(dates.map(date => post(endpoint, date)));
-  const [days, unloading] = await Promise.all([requestBothDays(endpoints.schedule), requestBothDays(endpoints.emergency)]);
+  const [days, unloading] = await Promise.all([requestBothDays(ENDPOINTS.schedule), requestBothDays(ENDPOINTS.emergency)]);
   return { days, unloading };
 }
 

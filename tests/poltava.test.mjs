@@ -176,7 +176,7 @@ test('a schedule published the day before uses the effective date', () => {
 
 test('stalled requests and body reads are aborted independently', { timeout: 2000 }, async t => {
   const dates = ['14-12-2026', '15-12-2026'];
-  const endpoints = poltava.ENDPOINTS;
+  const baseUrl = 'https://example.invalid/';
   const signals = new Set();
   t.mock.method(globalThis, 'fetch', async (endpoint, options) => {
     const { signal } = options;
@@ -185,10 +185,10 @@ test('stalled requests and body reads are aborted independently', { timeout: 200
     const stall = () => new Promise((_, reject) => {
       signal.addEventListener('abort', () => reject(signal.reason), { once: true });
     });
-    if (endpoint === endpoints.emergency) return stall();
+    if (endpoint.pathname === poltava.ENDPOINTS.emergency) return stall();
     return { status: 200, text: date === dates[0] ? async () => body : stall };
   });
-  const result = await poltava.fetchDays({ dates, endpoints, timeoutMs: 30 });
+  const result = await poltava.fetchDays({ dates, baseUrl, timeoutMs: 30 });
   assert.equal(signals.size, 4);
   assert.deepEqual(result.days, [today(body), tomorrow('', 0)]);
   assert.deepEqual(result.unloading, [today('', 0), tomorrow('', 0)]);

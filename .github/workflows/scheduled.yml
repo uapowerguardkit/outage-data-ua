@@ -116,6 +116,17 @@ jobs:
           echo "[INFO] Parsing outputs/*.html into data/*.json via Node batch parser"
           node scripts/batch_parse.mjs
 
+      - name: Verify a fresh schedule for a Poltava-only run
+        if: env.REGION == 'poltava'
+        run: |
+          test -s outputs/poltava.html
+          node - <<'NODE'
+          const { fact, lastUpdateStatus } = require('./data/poltava.json');
+          if (!lastUpdateStatus?.ok || Object.keys(fact?.data?.[fact.today] ?? {}).length !== 12) {
+            throw new Error('Poltava did not return a complete schedule');
+          }
+          NODE
+
       - name: Upload fetched HTML snapshots
         if: always()
         uses: actions/upload-artifact@v4

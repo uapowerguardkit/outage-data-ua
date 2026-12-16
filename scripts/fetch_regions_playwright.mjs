@@ -102,45 +102,29 @@ async function fetchWithRetry(ctx, url, region) {
   return { ok: false, html: lastHtml, bytes: (lastHtml || '').length, attempt: MAX_RETRY };
 }
 
-// The Poltava page loads the schedule with POST requests after it opens; replay them from the page
-// (same origin, same cookies) for today and tomorrow and store the raw answers as a snapshot.
-async function fetchPoltavaWithRetry(ctx, url, region) {
+async function fetchPoltavaWithRetry(url) {
   let lastHtml = '';
   for (let attempt = 1; attempt <= MAX_RETRY; attempt++) {
-    const page = await ctx.newPage();
-    try {
-      console.log(`[INFO] (PW) Fetching region='${region}' attempt ${attempt}/${MAX_RETRY}`);
-      // The requests only need the page origin. Don't wait on unrelated page resources.
-      const response = await page.goto(url, { waitUntil: 'commit', timeout: 15_000 });
-      if (!response?.ok()) throw new Error(`HTTP ${response?.status() ?? 0}`);
-      const dates = poltava.requestDates();
-      const result = await page.evaluate(poltava.fetchDays, { dates, endpoints: poltava.ENDPOINTS, timeoutMs: 12_000 });
-      const html = poltava.buildSnapshot(result);
-      lastHtml = html;
-      const today = result.days[0];
-      if (today.status === 200 && today.body.trim()) {
-        return { ok: true, html, bytes: html.length, attempt };
-      }
-      console.warn(`[WARN] (PW) Empty schedule for ${today.date} (HTTP ${today.status}) on attempt ${attempt}/${MAX_RETRY}`);
-    } catch (e) {
-      const reason = e?.message?.match(/net::ERR_[A-Z_]+|^HTTP \d+/)?.[0] || e?.name || 'Error';
-      console.warn(`[WARN] (PW) Error attempt ${attempt}/${MAX_RETRY} region='${region}': ${reason}`);
-    } finally {
-      await page.close();
+    const result = await poltava.fetchDays({ baseUrl: url });
+    lastHtml = poltava.buildSnapshot(result);
+    const today = result.days[0];
+    if (today.status === 200 && today.body.trim()) {
+      return { ok: true, html: lastHtml, bytes: lastHtml.length, attempt };
     }
+    console.warn(`[WARN] Empty Poltava schedule for ${today.date} (HTTP ${today.status}) on attempt ${attempt}/${MAX_RETRY}`);
     if (attempt < MAX_RETRY) await sleep(BACKOFF_MS * attempt + Math.floor(Math.random() * 400));
   }
-  return { ok: false, html: lastHtml, bytes: (lastHtml || '').length, attempt: MAX_RETRY };
+  return { ok: false, html: lastHtml, bytes: lastHtml.length, attempt: MAX_RETRY };
 }
 
-for (const r of regions) {
+async function fetchRegion(r) {
   const url = sources[r];
   if (!url) {
     console.warn(`[WARN] No URL configured for region '${r}' — skipping`);
-    continue;
+    return;
   }
   const outFile = path.join('outputs', `${r}.html`);
-  const res = await (r === 'poltava' ? fetchPoltavaWithRetry : fetchWithRetry)(context, url, r);
+  const res = r === 'poltava' ? await fetchPoltavaWithRetry(url) : await fetchWithRetry(context, url, r);
   if (res.ok) {
     await fs.writeFile(outFile, res.html);
     console.log(`[OK] (PW) Saved ${outFile} (${res.bytes} bytes)`);
@@ -151,4 +135,14 @@ for (const r of regions) {
   }
 }
 
-await browser.close();
+// Run the independent requests alongside the existing sequential browser fetches.
+async function fetchBrowserRegions() {
+  for (const region of regions) {
+    if (region !== 'poltava') await fetchRegion(region);
+  }
+}
+try {
+  await Promise.all([fetchBrowserRegions(), regions.includes('poltava') && fetchRegion('poltava')]);
+} finally {
+  await browser.close();
+}
