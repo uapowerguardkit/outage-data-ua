@@ -6,7 +6,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import poltava from '../scripts/lib/poltava.js';
-import { regionSources } from '../scripts/lib/region-sources.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 // Source response for 14-12-2026, without styles and the duplicate vertical table.
@@ -199,12 +198,4 @@ test('stalled requests and body reads are aborted independently', { timeout: 200
   const { fact, failedDays } = poltava.parseSnapshot(poltava.buildSnapshot(result));
   assert.equal(Object.keys(fact.data[todayEpoch]).length, 12);
   assert.deepEqual(failedDays, [tomorrowEpoch]);
-});
-
-test('optional regional configuration leaves the shared mapping intact', () => {
-  const env = { REGION_SOURCES_JSON: '{"kyiv":"a","poltava":"b"}' };
-  assert.deepEqual(regionSources(env), { kyiv: 'a', poltava: 'b' });
-  assert.deepEqual(regionSources({ ...env, POLTAVA_SOURCE_URL: 'c' }), { kyiv: 'a', poltava: 'c' });
-  assert.deepEqual(regionSources({ REGION_SOURCES_JSON: '{"kyiv":"a"}', POLTAVA_SOURCE_URL: 'c' }),
-    { kyiv: 'a', poltava: 'c' });
 });

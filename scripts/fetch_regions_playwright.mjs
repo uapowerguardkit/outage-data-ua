@@ -17,7 +17,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import poltava from './lib/poltava.js';
-import { regionSources } from './lib/region-sources.mjs';
 
 let chromium;
 try {
@@ -27,10 +26,11 @@ try {
   process.exit(2);
 }
 
+const raw = process.env.REGION_SOURCES_JSON || '{}';
 /** @type {Record<string,string>} */
 let sources;
 try {
-  sources = regionSources();
+  sources = JSON.parse(raw);
 } catch (e) {
   console.error('[ERROR] REGION_SOURCES_JSON is not valid JSON');
   process.exit(1);
@@ -103,18 +103,20 @@ async function fetchWithRetry(ctx, url, region) {
 }
 
 async function fetchPoltavaWithRetry(url) {
+  // During a full run the next scheduled refresh is the retry. Keep the other regions moving.
+  const attempts = onlyRegion ? MAX_RETRY : 1;
   let lastHtml = '';
-  for (let attempt = 1; attempt <= MAX_RETRY; attempt++) {
+  for (let attempt = 1; attempt <= attempts; attempt++) {
     const result = await poltava.fetchDays({ baseUrl: url });
     lastHtml = poltava.buildSnapshot(result);
     const today = result.days[0];
     if (today.status === 200 && today.body.trim()) {
       return { ok: true, html: lastHtml, bytes: lastHtml.length, attempt };
     }
-    console.warn(`[WARN] Empty Poltava schedule for ${today.date} (HTTP ${today.status}) on attempt ${attempt}/${MAX_RETRY}`);
-    if (attempt < MAX_RETRY) await sleep(BACKOFF_MS * attempt + Math.floor(Math.random() * 400));
+    console.warn(`[WARN] Empty Poltava schedule for ${today.date} (HTTP ${today.status}) on attempt ${attempt}/${attempts}`);
+    if (attempt < attempts) await sleep(BACKOFF_MS * attempt + Math.floor(Math.random() * 400));
   }
-  return { ok: false, html: lastHtml, bytes: lastHtml.length, attempt: MAX_RETRY };
+  return { ok: false, html: lastHtml, bytes: lastHtml.length, attempt: attempts };
 }
 
 async function fetchRegion(r) {
@@ -142,7 +144,9 @@ async function fetchBrowserRegions() {
   }
 }
 try {
-  await Promise.all([fetchBrowserRegions(), regions.includes('poltava') && fetchRegion('poltava')]);
+  const parallel = [fetchBrowserRegions()];
+  if (regions.includes('poltava')) parallel.push(fetchRegion('poltava'));
+  await Promise.all(parallel);
 } finally {
   await browser.close();
 }
