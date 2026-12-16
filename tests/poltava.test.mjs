@@ -95,6 +95,10 @@ async function withParser(check) {
   }
 }
 
+test('a failed first fetch does not publish an empty region', () => withParser(async parse => {
+  await assert.rejects(parse(snapshot([today('', 0)])), { code: 'ENOENT' });
+}));
+
 test('unusable schedule for today updates only lastUpdateStatus', async t => {
   const cases = {
     'empty response': snapshot([today('')]),

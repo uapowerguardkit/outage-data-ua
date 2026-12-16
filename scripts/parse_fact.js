@@ -316,6 +316,8 @@ function updateMetaFromExisting(existing, now) {
 
 function writeError(args, regionId, code, message) {
   const existing = loadExisting(args.output);
+  // Don't introduce a region with an empty schedule on its first failed fetch.
+  if (!existing) return;
   const errObj = updateStatusOnError(existing, regionId, null, code, message);
   writeFileAtomic(args.output, args.pretty ? JSON.stringify(errObj, null, 2) : JSON.stringify(errObj));
 }

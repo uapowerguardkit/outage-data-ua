@@ -32,7 +32,7 @@ jobs:
       has_changes: ${{ steps.check-changes.outputs.has_changes }}
     env:
       REGION_SOURCES_JSON: ${{ secrets.REGION_SOURCES_JSON }}
-      POLTAVA_SOURCE_URL: ${{ secrets.POLTAVA_SOURCE_URL }}
+      POLTAVA_SOURCE_URL: ${{ (inputs.region == 'poltava' || vars.POLTAVA_ENABLED == 'true') && secrets.POLTAVA_SOURCE_URL || '' }}
       REGION: ${{ github.event.inputs.region }}
     steps:
       - name: Checkout last published snapshot
@@ -88,8 +88,8 @@ jobs:
           echo "Started at $(date -u +"%Y-%m-%dT%H:%M:%SZ") (UTC)"
 
           # Basic validation
-          if [ -z "${REGION_SOURCES_JSON:-}" ]; then
-            echo "REGION_SOURCES_JSON is empty or not set. Ensure repository secret is configured." >&2
+          if [ -z "${REGION_SOURCES_JSON:-}" ] && [ -z "${POLTAVA_SOURCE_URL:-}" ]; then
+            echo "No region sources configured." >&2
             exit 0
           fi
 
@@ -122,6 +122,8 @@ jobs:
           test -s outputs/poltava.html
           node - <<'NODE'
           const { fact, lastUpdateStatus } = require('./data/poltava.json');
+          const { requestDates } = require('./scripts/lib/poltava.js');
+          if (requestDates(fact?.today * 1000)[0] !== requestDates()[0]) throw new Error('Outdated schedule');
           if (!lastUpdateStatus?.ok || Object.keys(fact?.data?.[fact.today] ?? {}).length !== 12) {
             throw new Error('Poltava did not return a complete schedule');
           }
