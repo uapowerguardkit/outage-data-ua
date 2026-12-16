@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       region:
-        description: 'Optional: process only this region id (must match a key in REGION_SOURCES_JSON)'
+        description: 'Optional: process only this region id'
         required: false
         type: string
       force_render:
@@ -32,6 +32,7 @@ jobs:
       has_changes: ${{ steps.check-changes.outputs.has_changes }}
     env:
       REGION_SOURCES_JSON: ${{ secrets.REGION_SOURCES_JSON }}
+      POLTAVA_SOURCE_URL: ${{ secrets.POLTAVA_SOURCE_URL }}
       REGION: ${{ github.event.inputs.region }}
     steps:
       - name: Checkout last published snapshot
