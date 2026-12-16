@@ -67,6 +67,31 @@ function requestDates(now = Date.now()) {
   ];
 }
 
+// Fetch the public tables directly. Bound each request including the response body.
+async function fetchDays({ baseUrl, dates = requestDates(), timeoutMs = 12_000 }) {
+  async function post(endpoint, date) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const body = new URLSearchParams({ seldate: JSON.stringify({ date_in: date }) });
+      const res = await fetch(new URL(endpoint, baseUrl), {
+        method: 'POST', body, signal: controller.signal,
+        headers: { 'X-Requested-With': 'XMLHttpRequest', Referer: baseUrl },
+      });
+      return { date, status: res.status, body: await res.text() };
+    } catch (error) {
+      const reason = controller.signal.aborted ? 'timeout' : error.cause?.code || error.name;
+      console.warn(`[WARN] Poltava ${endpoint === ENDPOINTS.schedule ? 'schedule' : 'notice'} ${date}: ${reason}`);
+      return { date, status: 0, body: '' };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  const requestBothDays = endpoint => Promise.all(dates.map(date => post(endpoint, date)));
+  const [days, unloading] = await Promise.all([requestBothDays(ENDPOINTS.schedule), requestBothDays(ENDPOINTS.emergency)]);
+  return { days, unloading };
+}
+
 /**
  * @param {{ days: Array<{ date: string, status: number, body: string }>, unloading?: Array<{ date: string, status: number, body: string }> }} snapshot
  */
@@ -111,6 +136,9 @@ function parseGpvTable(body) {
   for (const [, row] of table.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)) {
     const queue = row.match(/<td class="gpv-q"[^>]*>\s*(\d+\.\d+)\s*<\/td>/);
     if (!queue) continue;
+    const key = `GPV${queue[1]}`;
+    if (!GROUPS.includes(key)) throw new Error(`Unexpected queue ${key}`);
+    if (Object.hasOwn(groups, key)) throw new Error(`Duplicate queue ${key}`);
     const halves = [...row.matchAll(/<td class="gpv-c\b([^"]*)"/g)].map(([, cls]) => {
       const s = cls.match(/\bgpv-(s[123])\b/);
       if (!s) throw new Error(`Unknown cell state "${cls.trim()}" for queue ${queue[1]}`);
@@ -119,7 +147,7 @@ function parseGpvTable(body) {
     if (halves.length !== 48) throw new Error(`Queue ${queue[1]} has ${halves.length} half-hour cells, expected 48`);
     const hours = {};
     for (let h = 0; h < 24; h++) hours[String(h + 1)] = hourState(halves[2 * h], halves[2 * h + 1]);
-    groups[`GPV${queue[1]}`] = hours;
+    groups[key] = hours;
   }
   const missing = GROUPS.filter(k => !groups[k]);
   if (missing.length) throw new Error(`Schedule table has no rows for ${missing.join(', ')}`);
@@ -201,12 +229,25 @@ function dayEpoch(date) {
   return kyivMidnightEpoch(Number(m[3]), Number(m[2]), Number(m[1]));
 }
 
+// The notice names the effective date. The separate update timestamp can be from the day before.
+function scheduleDate(notice) {
+  const dates = [...(notice || '').matchAll(/\b(\d{1,2})\s+([а-яіїєґ]+)\s+(\d{4})\s+року/gi)];
+  if (dates.length !== 1) return null;
+  const [, day, monthName, year] = dates[0];
+  const month = MONTHS_GENITIVE.indexOf(monthName.toLowerCase()) + 1;
+  return month ? `${pad2(day)}-${pad2(month)}-${year}` : null;
+}
+
 // One day's response → { groups, notice, update }; `groups` is null when only a notice (or nothing) is published.
 function parseDay({ date, status, body }) {
   if (status !== 200) throw new Error(`HTTP ${status} for ${date}`);
   const text = String(body || '');
   const groups = parseGpvTable(text);
-  return { groups, notice: noticeText(text), update: groups && parseUpdated(text) };
+  const notice = noticeText(text);
+  if (groups && scheduleDate(notice) !== date) {
+    throw new Error(`Missing or mismatched schedule date for ${date}`);
+  }
+  return { groups, notice, update: groups && parseUpdated(text) };
 }
 
 /**
@@ -227,8 +268,10 @@ function parseSnapshot(html) {
   const parsed = [current];
   const failedDays = [];
   if (tomorrowResponse) {
-    const tomorrow = dayEpoch(tomorrowResponse.date);
+    const expectedDate = requestDates(today * 1000)[1];
+    const tomorrow = dayEpoch(expectedDate);
     try {
+      if (tomorrowResponse.date !== expectedDate) throw new Error('Unexpected next day');
       const next = parseDay(tomorrowResponse);
       if (next.groups) data[String(tomorrow)] = next.groups;
       parsed.push(next);
@@ -253,6 +296,7 @@ function parseSnapshot(html) {
 
 module.exports = {
   ENDPOINTS,
+  fetchDays,
   buildSnapshot,
   parseSnapshot,
   requestDates,

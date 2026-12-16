@@ -10,6 +10,9 @@ import poltava from '../scripts/lib/poltava.js';
 const root = fileURLToPath(new URL('../', import.meta.url));
 // Source response for 14-12-2026, without styles and the duplicate vertical table.
 const body = await readFile(new URL('fixtures/poltava-14-12-2026.html', import.meta.url), 'utf8');
+const nextBody = body.replace('14 грудня 2026 року', '15 грудня 2026 року');
+const firstRow = body.match(/<tr[^>]*>\s*<td class="gpv-q"[^>]*>1\.1<\/td>[\s\S]*?<\/tr>/)[0];
+const duplicate = body.replace(firstRow, firstRow + firstRow.replace(/gpv-s[123]\b/g, 'gpv-s2'));
 // What the source returns while only an announcement is published.
 const notice = '<div class="gpvinfodetail">Графік погодинних відключень буде опубліковано пізніше.</div>';
 const brokenTable = body.replace(/(<td class="gpv-c[^"]*)gpv-s2/, '$1gpv-s9');
@@ -91,15 +94,24 @@ async function withParser(check) {
   }
 }
 
+test('a failed first fetch does not publish an empty region', () => withParser(async parse => {
+  await assert.rejects(parse(snapshot([today('', 0)])), { code: 'ENOENT' });
+}));
+
 test('unusable schedule for today updates only lastUpdateStatus', async t => {
   const cases = {
     'empty response': snapshot([today('')]),
     'notice without a table': snapshot([today(notice)]),
-    'notice today, schedule tomorrow': snapshot([today(notice), tomorrow(body)]),
+    'notice today, schedule tomorrow': snapshot([today(notice), tomorrow(nextBody)]),
     'empty table': snapshot([today('<table class="gpv-table"></table>')]),
     'unterminated table': snapshot([today(body.slice(0, body.indexOf('</table>')))]),
     'unknown cell state': snapshot([today(brokenTable)]),
     'missing queue': snapshot([today(withoutQueue)]),
+    'duplicate queue': snapshot([today(duplicate)]),
+    'extra queue': snapshot([today(body.replace(firstRow, firstRow + firstRow.replace('>1.1<', '>7.1<')))]),
+    'different effective date': snapshot([today(nextBody)]),
+    'missing effective date': snapshot([today(body.replace('14 грудня 2026 року', ''))]),
+    'ambiguous effective date': snapshot([today(body.replace('14 грудня 2026 року', '14 грудня 2026 року і 15 грудня 2026 року'))]),
     'HTTP error': snapshot([today(body, 503)]),
     'request failure': snapshot([today('', 0)]),
     'no snapshot': '<!-- empty -->',
@@ -121,7 +133,15 @@ test('unusable schedule for today updates only lastUpdateStatus', async t => {
 });
 
 test('broken schedule for tomorrow does not block today', async t => {
-  const cases = { 'malformed table': tomorrow(brokenTable), 'HTTP error': tomorrow('', 500), 'request failure': tomorrow('', 0) };
+  const cases = {
+    'malformed table': tomorrow(brokenTable.replace('14 грудня 2026 року', '15 грудня 2026 року')),
+    'HTTP error': tomorrow('', 500),
+    'request failure': tomorrow('', 0),
+    'wrong schedule date': tomorrow(body),
+    'duplicate request date': today(body),
+    'invalid request date': day('bad date', body),
+    'duplicate queue': tomorrow(duplicate.replace('14 грудня 2026 року', '15 грудня 2026 року')),
+  };
   for (const [name, broken] of Object.entries(cases)) {
     await t.test(name, () => withParser(async parse => {
       const first = await parse(snapshot([today(body), broken]));
@@ -129,7 +149,8 @@ test('broken schedule for tomorrow does not block today', async t => {
       assert.deepEqual(Object.keys(first.fact.data), [todayEpoch]);
 
       // Tomorrow's last good schedule survives while today's is refreshed.
-      const good = await parse(snapshot([today(body), tomorrow(body)]));
+      const good = await parse(snapshot([today(body), tomorrow(nextBody)]));
+      assert.ok(good.fact.data[tomorrowEpoch]);
       const refreshed = await parse(snapshot([today(body.replace('14:51', '15:20')), broken]));
       assert.equal(refreshed.lastUpdateStatus.status, 'parsed');
       assert.equal(refreshed.fact.update, '14.12.2026 15:20');
@@ -147,4 +168,34 @@ test('notice for tomorrow is kept in attention without adding a day', () => {
 
 test('request dates follow the Kyiv calendar', () => {
   assert.deepEqual(poltava.requestDates(Date.parse('2026-12-31T22:30:00Z')), ['01-01-2027', '02-01-2027']);
+});
+
+test('a schedule published the day before uses the effective date', () => {
+  const { fact } = poltava.parseSnapshot(snapshot([tomorrow(nextBody)]));
+  assert.equal(String(fact.today), tomorrowEpoch);
+  assert.equal(fact.update, '14.12.2026 14:51');
+  assert.equal(Object.keys(fact.data[tomorrowEpoch]).length, 12);
+});
+
+test('stalled requests and body reads are aborted independently', { timeout: 2000 }, async t => {
+  const dates = ['14-12-2026', '15-12-2026'];
+  const baseUrl = 'https://example.invalid/';
+  const signals = new Set();
+  t.mock.method(globalThis, 'fetch', async (endpoint, options) => {
+    const { signal } = options;
+    signals.add(signal);
+    const { date_in: date } = JSON.parse(options.body.get('seldate'));
+    const stall = () => new Promise((_, reject) => {
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+    });
+    if (endpoint.pathname === poltava.ENDPOINTS.emergency) return stall();
+    return { status: 200, text: date === dates[0] ? async () => body : stall };
+  });
+  const result = await poltava.fetchDays({ dates, baseUrl, timeoutMs: 30 });
+  assert.equal(signals.size, 4);
+  assert.deepEqual(result.days, [today(body), tomorrow('', 0)]);
+  assert.deepEqual(result.unloading, [today('', 0), tomorrow('', 0)]);
+  const { fact, failedDays } = poltava.parseSnapshot(poltava.buildSnapshot(result));
+  assert.equal(Object.keys(fact.data[todayEpoch]).length, 12);
+  assert.deepEqual(failedDays, [tomorrowEpoch]);
 });
