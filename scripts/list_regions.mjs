@@ -2,13 +2,13 @@
 // Extract list of regions from REGION_SOURCES_JSON secret
 // Usage: node scripts/list_regions.mjs
 
-const regionsJson = process.env.REGION_SOURCES_JSON || '{}';
+import { regionSources } from './lib/region-sources.mjs';
 try {
-    const regions = JSON.parse(regionsJson);
+    const regions = regionSources();
     const regionIds = Object.keys(regions);
     // Output as JSON array for GitHub Actions matrix
     console.log(JSON.stringify(regionIds));
-} catch (e) {
-    console.error('[ERROR] Failed to parse REGION_SOURCES_JSON:', e.message);
+} catch {
+    console.error('[ERROR] Failed to parse REGION_SOURCES_JSON.');
     process.exit(1);
 }

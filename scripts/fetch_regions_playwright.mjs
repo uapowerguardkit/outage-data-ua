@@ -17,6 +17,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import poltava from './lib/poltava.js';
+import { regionSources } from './lib/region-sources.mjs';
 
 let chromium;
 try {
@@ -26,11 +27,10 @@ try {
   process.exit(2);
 }
 
-const raw = process.env.REGION_SOURCES_JSON || '{}';
 /** @type {Record<string,string>} */
 let sources;
 try {
-  sources = JSON.parse(raw);
+  sources = regionSources();
 } catch (e) {
   console.error('[ERROR] REGION_SOURCES_JSON is not valid JSON');
   process.exit(1);
@@ -109,28 +109,10 @@ async function fetchPoltavaWithRetry(ctx, url, region) {
   for (let attempt = 1; attempt <= MAX_RETRY; attempt++) {
     const page = await ctx.newPage();
     try {
-      console.log(`[INFO] (PW) Fetching region='${region}' url=${url} attempt ${attempt}/${MAX_RETRY}`);
+      console.log(`[INFO] (PW) Fetching region='${region}' attempt ${attempt}/${MAX_RETRY}`);
       await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 120_000 });
       const dates = poltava.requestDates();
-      const result = await page.evaluate(async ({ dates, endpoints }) => {
-        const post = async (endpoint, date) => {
-          // A failed request is recorded as status 0, so one day never discards the other.
-          try {
-            const body = new URLSearchParams({ seldate: JSON.stringify({ date_in: date }) });
-            const res = await fetch(endpoint, { method: 'POST', body, credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
-            return { date, status: res.status, body: await res.text() };
-          } catch {
-            return { date, status: 0, body: '' };
-          }
-        };
-        const days = [];
-        const unloading = [];
-        for (const date of dates) {
-          days.push(await post(endpoints.schedule, date));
-          unloading.push(await post(endpoints.emergency, date));
-        }
-        return { days, unloading };
-      }, { dates, endpoints: poltava.ENDPOINTS });
+      const result = await page.evaluate(poltava.fetchDays, { dates, endpoints: poltava.ENDPOINTS, timeoutMs: 12_000 });
       const html = poltava.buildSnapshot(result);
       lastHtml = html;
       const today = result.days[0];
@@ -139,7 +121,7 @@ async function fetchPoltavaWithRetry(ctx, url, region) {
       }
       console.warn(`[WARN] (PW) Empty schedule for ${today.date} (HTTP ${today.status}) on attempt ${attempt}/${MAX_RETRY}`);
     } catch (e) {
-      console.warn(`[WARN] (PW) Error attempt ${attempt}/${MAX_RETRY} region='${region}': ${e?.message || e}`);
+      console.warn(`[WARN] (PW) Error attempt ${attempt}/${MAX_RETRY} region='${region}': ${e?.name || 'Error'}`);
     } finally {
       await page.close();
     }
