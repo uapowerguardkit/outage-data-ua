@@ -67,20 +67,51 @@ function requestDates(now = Date.now()) {
   ];
 }
 
-// Fetch the public tables directly. Bound each request including the response body.
-async function fetchDays({ baseUrl, dates = requestDates(), timeoutMs = 12_000 }) {
-  async function post(endpoint, date) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+// Only the regional API client uses the proxy. Keep credentials out of the shared browser.
+async function createProxyClient(proxyUrl) {
+  const url = new URL(proxyUrl);
+  if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Invalid proxy protocol');
+  return require('playwright').request.newContext({
+    proxy: {
+      server: url.origin,
+      username: decodeURIComponent(url.username),
+      password: decodeURIComponent(url.password),
+    },
+  });
+}
+
+async function fetchDays({ baseUrl, dates = requestDates(), timeoutMs = 12_000, proxyUrl }) {
+  let client;
+  if (proxyUrl) {
     try {
-      const body = new URLSearchParams({ seldate: JSON.stringify({ date_in: date }) });
-      const res = await fetch(new URL(endpoint, baseUrl), {
-        method: 'POST', body, signal: controller.signal,
-        headers: { 'X-Requested-With': 'XMLHttpRequest', Referer: baseUrl },
+      client = await createProxyClient(proxyUrl);
+    } catch {
+      console.warn('[WARN] Poltava proxy initialization failed');
+      const failed = dates.map(date => ({ date, status: 0, body: '' }));
+      return { days: failed, unloading: [] };
+    }
+  }
+
+  async function post(endpoint, date) {
+    let timer;
+    let controller;
+    try {
+      const url = new URL(endpoint, baseUrl);
+      const headers = { 'X-Requested-With': 'XMLHttpRequest', Referer: baseUrl };
+      const form = { seldate: JSON.stringify({ date_in: date }) };
+      if (client) {
+        const res = await client.post(url.href, { form, headers, timeout: timeoutMs, maxRedirects: 0 });
+        return { date, status: res.status(), body: await res.text() };
+      }
+      controller = new AbortController();
+      timer = setTimeout(() => controller.abort(), timeoutMs);
+      const res = await fetch(url, {
+        method: 'POST', body: new URLSearchParams(form), signal: controller.signal, headers,
       });
       return { date, status: res.status, body: await res.text() };
     } catch (error) {
-      const reason = controller.signal.aborted ? 'timeout' : error.cause?.code || error.name;
+      const timedOut = controller?.signal.aborted || error.name === 'TimeoutError';
+      const reason = timedOut ? 'timeout' : client ? 'proxy request failed' : error.cause?.code || error.name;
       console.warn(`[WARN] Poltava ${endpoint === ENDPOINTS.schedule ? 'schedule' : 'notice'} ${date}: ${reason}`);
       return { date, status: 0, body: '' };
     } finally {
@@ -88,8 +119,12 @@ async function fetchDays({ baseUrl, dates = requestDates(), timeoutMs = 12_000 }
     }
   }
   const requestBothDays = endpoint => Promise.all(dates.map(date => post(endpoint, date)));
-  const [days, unloading] = await Promise.all([requestBothDays(ENDPOINTS.schedule), requestBothDays(ENDPOINTS.emergency)]);
-  return { days, unloading };
+  try {
+    const [days, unloading] = await Promise.all([requestBothDays(ENDPOINTS.schedule), requestBothDays(ENDPOINTS.emergency)]);
+    return { days, unloading };
+  } finally {
+    await client?.dispose();
+  }
 }
 
 /**

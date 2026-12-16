@@ -41,6 +41,9 @@ const regions = onlyRegion ? [onlyRegion] : Object.keys(sources);
 
 await fs.mkdir('outputs', { recursive: true });
 
+// The browser used by other regions must not inherit proxy credentials.
+const poltavaProxy = process.env.POLTAVA_PROXY_URL;
+delete process.env.POLTAVA_PROXY_URL;
 const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext({
   userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36',
@@ -107,7 +110,7 @@ async function fetchPoltavaWithRetry(url) {
   const attempts = onlyRegion ? MAX_RETRY : 1;
   let lastHtml = '';
   for (let attempt = 1; attempt <= attempts; attempt++) {
-    const result = await poltava.fetchDays({ baseUrl: url });
+    const result = await poltava.fetchDays({ baseUrl: url, proxyUrl: poltavaProxy });
     lastHtml = poltava.buildSnapshot(result);
     const today = result.days[0];
     if (today.status === 200 && today.body.trim()) {

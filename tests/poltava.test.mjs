@@ -199,3 +199,43 @@ test('stalled requests and body reads are aborted independently', { timeout: 200
   assert.equal(Object.keys(fact.data[todayEpoch]).length, 12);
   assert.deepEqual(failedDays, [tomorrowEpoch]);
 });
+
+test('regional proxy uses a separate client and preserves the schedule on partial failure', async t => {
+  const { request } = await import('playwright');
+  const dates = ['14-12-2026', '15-12-2026'];
+  const baseUrl = 'https://example.invalid/';
+  const proxyUrl = 'http://user:p%40ss@proxy.invalid:8080/';
+  const direct = t.mock.method(globalThis, 'fetch', async () => { throw new Error('direct request'); });
+  const dispose = t.mock.fn();
+  const post = t.mock.fn(async (url, { form }) => {
+    if (new URL(url).pathname === poltava.ENDPOINTS.emergency) throw new Error(proxyUrl);
+    return { status: () => 200, text: async () => JSON.parse(form.seldate).date_in === dates[0] ? body : notice };
+  });
+  const create = t.mock.method(request, 'newContext', async () => ({ post, dispose }));
+  const warn = t.mock.method(console, 'warn', () => {});
+  const result = await poltava.fetchDays({ dates, baseUrl, proxyUrl, timeoutMs: 1500 });
+  assert.deepEqual(create.mock.calls[0].arguments[0].proxy, {
+    server: 'http://proxy.invalid:8080', username: 'user', password: 'p@ss',
+  });
+  assert.equal(post.mock.callCount(), 4);
+  for (const { arguments: [url, options] } of post.mock.calls) {
+    assert.equal(new URL(url).origin, new URL(baseUrl).origin);
+    assert.equal(options.timeout, 1500);
+    assert.equal(options.maxRedirects, 0);
+  }
+  assert.equal(dispose.mock.callCount(), 1);
+  assert.equal(direct.mock.callCount(), 0);
+  assert.deepEqual(result.days, [today(body), tomorrow(notice)]);
+  assert.deepEqual(result.unloading, [today('', 0), tomorrow('', 0)]);
+  assert.doesNotMatch(JSON.stringify(warn.mock.calls.map(call => call.arguments)), /proxy\.invalid|p%40ss|p@ss/);
+});
+
+test('malformed proxy configuration fails safely without logging credentials', async t => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const result = await poltava.fetchDays({
+    baseUrl: 'https://example.invalid/', dates: ['14-12-2026'], proxyUrl: 'invalid-credential',
+  });
+  assert.deepEqual(result.days, [today('', 0)]);
+  assert.equal(warn.mock.callCount(), 1);
+  assert.doesNotMatch(warn.mock.calls[0].arguments.join(' '), /invalid-credential/);
+});

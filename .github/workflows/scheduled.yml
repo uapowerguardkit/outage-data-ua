@@ -81,6 +81,8 @@ jobs:
         run: npx --yes playwright install --with-deps chromium
 
       - name: Fetch HTML for each region (with Playwright fallback)
+        env:
+          POLTAVA_PROXY_URL: ${{ secrets.POLTAVA_PROXY_URL }}
         shell: bash
         run: |
           set -euo pipefail
