@@ -13993,12 +13993,12 @@
     "text": "​За наказом НЕК Укренерго сьогодні діють стабілізаційні відключення електроенергії.\nІндивідуальні графіки за адресою доступні на сайті."
   },
   "lastUpdateStatus": {
-    "status": "parsed",
-    "ok": true,
-    "code": 200,
-    "message": null,
-    "at": "2026-12-16T01:56:01.879Z",
-    "attempt": 62761
+    "status": "error",
+    "ok": false,
+    "code": 422,
+    "message": "Marker `DisconSchedule.fact =` not found in /home/runner/work/outage-data-ua/outage-data-ua/outputs/kyiv.html",
+    "at": "2026-12-16T02:02:06.879Z",
+    "attempt": 62762
   },
   "meta": {
     "schemaVersion": "1.0.0",
