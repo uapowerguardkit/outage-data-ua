@@ -1,6 +1,6 @@
 {
   "regionId": "kyiv",
-  "lastUpdated": "2026-12-19T23:11:07.145Z",
+  "lastUpdated": "2026-12-19T23:21:12.051Z",
   "fact": {
     "data": {
       "1797717600": {
@@ -13993,12 +13993,12 @@
     "text": "Ми проводимо технічні роботи, деякі сервіси тимчасово недоступні. Повідомляйте про відсутність світла в чат-боті Viber або Telegram"
   },
   "lastUpdateStatus": {
-    "status": "error",
-    "ok": false,
-    "code": 422,
-    "message": "Marker `DisconSchedule.fact =` not found in /home/runner/work/outage-data-ua/outage-data-ua/outputs/kyiv.html",
-    "at": "2026-12-19T23:16:19.684Z",
-    "attempt": 63883
+    "status": "parsed",
+    "ok": true,
+    "code": 200,
+    "message": null,
+    "at": "2026-12-19T23:21:12.051Z",
+    "attempt": 63884
   },
   "meta": {
     "schemaVersion": "1.0.0",
