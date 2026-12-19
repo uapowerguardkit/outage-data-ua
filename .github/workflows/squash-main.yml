@@ -1,0 +1,43 @@
+name: Weekly squash of main
+
+on:
+  schedule:
+    - cron: '0 7 * * 6'
+      timezone: 'Europe/Kyiv'
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: 'Replace main after verifying that its files are identical. Leave off to preview.'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: outage-data-pipeline-${{ github.ref }}
+  queue: max
+
+jobs:
+  squash:
+    if: github.repository == 'uapowerguardkit/outage-data-ua' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      INITIAL_COMMIT: 4d06de4f01065776bbe0d81cdf14aec905b5348c
+      APPLY: ${{ github.event_name == 'schedule' || inputs.apply }}
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: refs/heads/main
+          fetch-depth: 1
+
+      - name: Squash to the initial commit and current snapshot
+        shell: bash
+        run: |
+          if [[ "$APPLY" == true ]]; then
+            bash scripts/squash-main.sh --apply
+          else
+            bash scripts/squash-main.sh
+          fi
