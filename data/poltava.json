@@ -1,6 +1,6 @@
 {
   "regionId": "poltava",
-  "lastUpdated": "2026-12-20T16:31:24.823Z",
+  "lastUpdated": "2026-12-20T16:35:56.198Z",
   "fact": {
     "data": {
       "1797717600": {
@@ -605,8 +605,8 @@
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-20T16:31:24.823Z",
-    "attempt": 1239
+    "at": "2026-12-20T16:35:56.198Z",
+    "attempt": 1240
   },
   "meta": {
     "schemaVersion": "1.0.0",
