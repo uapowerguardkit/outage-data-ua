@@ -1,6 +1,6 @@
 {
   "regionId": "kyiv-region",
-  "lastUpdated": "2026-12-20T08:11:04.447Z",
+  "lastUpdated": "2026-12-20T08:16:17.441Z",
   "fact": {
     "data": {
       "1797717600": {
@@ -223,9 +223,9 @@
           "8": "yes",
           "9": "yes",
           "10": "yes",
-          "11": "yes",
-          "12": "yes",
-          "13": "yes",
+          "11": "second",
+          "12": "no",
+          "13": "first",
           "14": "yes",
           "15": "yes",
           "16": "yes",
@@ -318,7 +318,7 @@
         }
       }
     },
-    "update": "20.12.2026 09:03",
+    "update": "20.12.2026 10:10",
     "today": 1797717600
   },
   "preset": {
@@ -2695,7 +2695,7 @@
         }
       }
     },
-    "updateFact": "20.12.2026 09:03"
+    "updateFact": "20.12.2026 10:10"
   },
   "attention": {
     "text": "Ми проводимо технічні роботи, деякі сервіси тимчасово недоступні. Повідомляйте про відсутність світла в чат-боті Viber або Telegram"
@@ -2705,12 +2705,12 @@
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-20T08:11:04.447Z",
-    "attempt": 63994
+    "at": "2026-12-20T08:16:17.441Z",
+    "attempt": 63995
   },
   "meta": {
     "schemaVersion": "1.0.0",
-    "contentHash": "f659b7d44e26d5e3b435c05d96b1fac1f55dc6015d1ff8491c5ae54228218326",
+    "contentHash": "787a79b55233647ecb4c0d3940008bf800219ade3edda13aa1b482cb05881cb3",
     "attentionHash": "28467b66624af88f197c634e6d3e6c43c8438f290e0c5fcba88e5fa8155960d9"
   },
   "regionAffiliation": "Київська обл."
