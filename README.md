@@ -6,6 +6,7 @@
 </p>
 
 <p align="center">
+  <a href="#регіони">Регіони</a> ·
   <a href="data/"><strong>Відкрити JSON</strong></a> ·
   <a href="images/"><strong>Переглянути PNG</strong></a> ·
   <a href="#як-працює-система">Як працює система</a>
@@ -13,7 +14,7 @@
 
 ## Швидкий старт
 
-Виберіть регіон за назвою файлу в [`data/`](data/). Наприклад, `kyiv` — місто Київ, а `kyiv-region` — Київська область. Для інтеграцій використовуйте прямі посилання на файли в гілці `main`.
+Знайдіть свій регіон у [таблиці](#регіони). Наприклад, `kyiv` — місто Київ, а `kyiv-region` — Київська область. Для інтеграцій використовуйте прямі посилання на файли в гілці `main`.
 
 **Київська область · Черга 2.1**
 
@@ -41,6 +42,31 @@ for (const [key, [, start, end]] of Object.entries(preset?.time_zone ?? {})) {
   console.log(start, end, hours?.[key] ?? 'немає даних');
 }
 ```
+
+## Регіони
+
+Відкрийте **JSON** для всіх черг або папку **PNG** із зображеннями. В останній колонці наведено [копії та інші набори для звірки](#дзеркала-та-інші-набори-даних).
+
+| Регіон | ID | Файли | Для звірки |
+| --- | --- | --- | --- |
+| Волинська область | `volyn` | [JSON](https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/volyn.json) · [PNG](images/volyn/) | [@oldevnet][regional] · [@vkardin][intervals] |
+| Дніпропетровська область | `dnipro` | [JSON](https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/dnipro.json) · [PNG](images/dnipro/) | [@osinniy][copy] · [@AlexSoft132][import] |
+| Житомирська область | `zhytomyr` | [JSON](https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/zhytomyr.json) · [PNG](images/zhytomyr/) | [@yaroslav2901][alternate] · [@vkardin][intervals] |
+| Закарпатська область | `zakarpattia` | [JSON](https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/zakarpattia.json) · [PNG](images/zakarpattia/) | [@yaroslav2901][alternate] · [@vkardin][intervals] |
+| Запорізька область | `zaporizhzhia` | [JSON](https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/zaporizhzhia.json) · [PNG](images/zaporizhzhia/) | [@yaroslav2901][alternate] · [@vkardin][intervals] |
+| Івано-Франківська область | `ivano-frankivsk` | [JSON](https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/ivano-frankivsk.json) · [PNG](images/ivano-frankivsk/) | [@yaroslav2901][alternate] · [@vkardin][intervals] |
+| Київ | `kyiv` | [JSON](https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/kyiv.json) · [PNG](images/kyiv/) | [@osinniy][copy] · [@AlexSoft132][import] |
+| Київська область | `kyiv-region` | [JSON](https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/kyiv-region.json) · [PNG](images/kyiv-region/) | [@osinniy][copy] · [@AlexSoft132][import] |
+| Кіровоградська область | `kirovohrad` | [JSON](https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/kirovohrad.json) · [PNG](images/kirovohrad/) | [@oldevnet][regional] · [@AlexSoft132][import] |
+| Львівська область | `lviv` | [JSON](https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/lviv.json) · [PNG](images/lviv/) | [@yaroslav2901][alternate] · [@vkardin][intervals] |
+| Миколаївська область | `mykolaiv` | [JSON](https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/mykolaiv.json) · [PNG](images/mykolaiv/) | [@AlexSoft132][import] · [@vkardin][intervals] |
+| Одеська область | `odesa` | [JSON](https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/odesa.json) · [PNG](images/odesa/) | [@osinniy][copy] · [@AlexSoft132][import] |
+| Полтавська область | `poltava` | [JSON](https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/poltava.json) · [PNG](images/poltava/) | [@yaroslav2901][alternate] · [@vkardin][intervals] |
+| Рівненська область | `rivne` | [JSON](https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/rivne.json) · [PNG](images/rivne/) | [@yaroslav2901][alternate] · [@vkardin][intervals] |
+| Сумська область | `sumy` | [JSON](https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/sumy.json) · [PNG](images/sumy/) | [@oldevnet][regional] · [@vkardin][intervals] |
+| Харківська область | `kharkiv` | [JSON](https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/kharkiv.json) · [PNG](images/kharkiv/) | [@yaroslav2901][alternate] · [@vkardin][intervals] |
+| Хмельницька область | `khmelnytskyi` | [JSON](https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/khmelnytskyi.json) · [PNG](images/khmelnytskyi/) | [@yaroslav2901][alternate] · [@vkardin][intervals] |
+| Черкаська область | `cherkasy` | [JSON](https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/cherkasy.json) · [PNG](images/cherkasy/) | [@yaroslav2901][alternate] · [@vkardin][intervals] |
 
 ## Як читати JSON
 
@@ -90,8 +116,24 @@ for (const [key, [, start, end]] of Object.entries(preset?.time_zone ?? {})) {
 
 [Запуск і тести](CONTRIBUTING.md) · [Розробка плагінів](docs/plugins.md) · [Посібник для агентів](docs/llm-contributors.md) · [Ліцензія MIT](LICENSE) · [Умови використання даних](DISCLAIMER.md)
 
-## Подяки й дзеркала
+## Подяки
 
-Дякуємо [усім контриб’юторам](https://github.com/uapowerguardkit/outage-data-ua/graphs/contributors), зокрема [@vprokopovich](https://github.com/vprokopovich) за [парсер для Полтавщини](https://github.com/uapowerguardkit/outage-data-ua/pull/36).
+Дякуємо [всім контриб’юторам](https://github.com/uapowerguardkit/outage-data-ua/graphs/contributors) за допомогу в розвитку проєкту.
 
-[Дзеркало розкладів Полтавщини](https://github.com/yaroslav2901/OE_OUTAGE_DATA) підтримує [@yaroslav2901](https://github.com/yaroslav2901).
+- [@ABovsh](https://github.com/ABovsh) — за [збереження повідомлень про екстрені відключення в JSON](https://github.com/uapowerguardkit/outage-data-ua/pull/16).
+- [@kolyaraketa](https://github.com/kolyaraketa) — за [надійнішу публікацію JSON у разі збою перевірки PNG](https://github.com/uapowerguardkit/outage-data-ua/pull/35).
+- [@vprokopovich](https://github.com/vprokopovich) — за [парсер розкладів Полтавщини](https://github.com/uapowerguardkit/outage-data-ua/pull/36).
+
+## Дзеркала та інші набори даних
+
+Для Києва, Київської, Дніпропетровської та Одеської областей доступні [резервна копія @osinniy][copy] і [дзеркало розкладів у проєкті @AlexSoft132][import]. У резервній копії відрізняється набір PNG, а в дзеркалі може відрізнятися вміст `preset`.
+
+Для решти регіонів у таблиці є посилання на інші публічні набори. [@yaroslav2901][alternate], [@oldevnet][regional] і [@AlexSoft132][import] публікують погодинні дані, а [@vkardin][intervals] подає відключення у вигляді інтервалів.
+
+Перед порівнянням звірте дату й час редакції, номер підчерги та позначення можливих відключень. Кілька проєктів можуть використовувати той самий розклад.
+
+[copy]: https://github.com/osinniy/outage-data-ua-clean
+[import]: https://github.com/AlexSoft132/outage-data
+[alternate]: https://github.com/yaroslav2901/OE_OUTAGE_DATA
+[regional]: https://github.com/oldevnet/eos_ua
+[intervals]: https://github.com/vkardin/koly

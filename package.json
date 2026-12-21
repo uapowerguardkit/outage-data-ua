@@ -12,9 +12,20 @@
   "bugs": {
     "url": "https://github.com/uapowerguardkit/outage-data-ua/issues"
   },
-  "author": "Alexander Tartmin <alexander@tartmin.name> (https://github.com/Baskerville42/)",
+  "author": "Alexander Tartmin <alexander@tartmin.name> (https://github.com/Baskerville42)",
   "contributors": [
-    "Alexander Tartmin"
+    {
+      "name": "ABovsh",
+      "url": "https://github.com/ABovsh"
+    },
+    {
+      "name": "Kolya Raketa",
+      "url": "https://github.com/kolyaraketa"
+    },
+    {
+      "name": "vprokopovich",
+      "url": "https://github.com/vprokopovich"
+    }
   ],
   "scripts": {
     "test": "node --test tests/*.test.js",
