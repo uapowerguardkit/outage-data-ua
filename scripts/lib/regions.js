@@ -14,11 +14,15 @@ import ivanoFrankivsk from '../../plugins/regions/ivano-frankivsk/index.js';
 import kharkiv from '../../plugins/regions/kharkiv/index.js';
 import kirovohrad from '../../plugins/regions/kirovohrad/index.js';
 import mykolaiv from '../../plugins/regions/mykolaiv/index.js';
+import volyn from '../../plugins/regions/volyn/index.js';
+import zakarpattia from '../../plugins/regions/zakarpattia/index.js';
+import sumy from '../../plugins/regions/sumy/index.js';
 import embedded from '../../plugins/regions/shared/embedded.js';
 
 export const plugins = [
   cherkasy, kyiv, kyivRegion, odesa, dnipro, poltava,
   rivne, zhytomyr, khmelnytskyi, lviv, zaporizhzhia, ivanoFrankivsk, kharkiv, kirovohrad, mykolaiv,
+  volyn, zakarpattia, sumy,
 ];
 
 function validateId(id) {

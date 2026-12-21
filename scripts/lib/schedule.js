@@ -2,6 +2,8 @@ import { Parser } from 'htmlparser2';
 import JSON5 from 'json5';
 import { kyivMidnightEpoch, pad2 } from './kyiv-time.js';
 
+export { decodePng } from './png.js';
+
 // Two half-hour states of one hour → common hour state.
 // `maybe` next to a definite half follows the period list published by the source (a half-hour of switching that
 // ends an outage is not counted as part of it), so only on/maybe pairs produce m-states.

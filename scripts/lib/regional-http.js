@@ -1,3 +1,16 @@
+import { maxImageBytes } from './png.js';
+
+async function imageBody(chunks) {
+  const buffers = [];
+  let size = 0;
+  for await (const chunk of chunks) {
+    size += chunk.length;
+    if (size > maxImageBytes) throw new Error('Regional image too large');
+    buffers.push(chunk);
+  }
+  return Buffer.concat(buffers, size).toString('base64');
+}
+
 // The plugin receives only request(). Keep the proxy credentials and client lifetime in the runner.
 async function proxyContext(value) {
   const url = new URL(value);
@@ -20,6 +33,10 @@ async function direct(url, { method, headers, form, timeoutMs, encoding }) {
       method, headers, redirect: 'error', signal: controller.signal,
       body: form && new URLSearchParams(form),
     });
+    if (encoding === 'base64') {
+      const body = response.body ? await imageBody(response.body) : '';
+      return { status: response.status, body };
+    }
     const body = encoding === 'utf-8' ? await response.text()
       : new TextDecoder(encoding).decode(await response.arrayBuffer());
     return { status: response.status, body };
@@ -35,7 +52,7 @@ export function createRegionalHttp({ source, proxyUrl, proxyEnabled = false, sin
 
   async function request(path, { method = 'GET', route = 'direct', timeoutMs = 15_000, headers = {}, form, encoding = 'utf-8' } = {}) {
     if (closed) throw new Error('Regional HTTP client closed');
-    if (!['utf-8', 'windows-1251'].includes(encoding)) throw new Error('Unsupported regional encoding');
+    if (!['utf-8', 'windows-1251', 'base64'].includes(encoding)) throw new Error('Unsupported regional encoding');
     if (!['direct', 'proxy'].includes(route)) throw new Error('Unknown request route');
     if (!['GET', 'POST'].includes(method) || (form && method !== 'POST')) throw new Error('Invalid method');
     if (!Number.isInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > 60_000) throw new Error('Invalid timeout');
@@ -63,6 +80,9 @@ export function createRegionalHttp({ source, proxyUrl, proxyEnabled = false, sin
       const response = await context[method.toLowerCase()](url.href, {
         headers, form, timeout: timeoutMs, maxRedirects: 0,
       });
+      if (encoding === 'base64') {
+        return { status: response.status(), body: await imageBody([await response.body()]) };
+      }
       const body = encoding === 'utf-8' ? await response.text()
         : new TextDecoder(encoding).decode(await response.body());
       return { status: response.status(), body };

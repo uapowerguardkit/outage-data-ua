@@ -73,6 +73,9 @@ export default { id: 'lviv', affiliation: 'Львівська область', f
 | [`kharkiv`](../plugins/regions/kharkiv/README.md) | `KHARKIV_SOURCE` |
 | [`kirovohrad`](../plugins/regions/kirovohrad/README.md) | `KIROVOHRAD_SOURCE` |
 | [`mykolaiv`](../plugins/regions/mykolaiv/README.md) | `MYKOLAIV_SOURCE` |
+| [`volyn`](../plugins/regions/volyn/README.md) | `VOLYN_SOURCE` |
+| [`zakarpattia`](../plugins/regions/zakarpattia/README.md) | `ZAKARPATTIA_SOURCE` |
+| [`sumy`](../plugins/regions/sumy/README.md) | `SUMY_SOURCE` |
 
 За наявності окремого секрету він має пріоритет. Інакше використовується значення за початковим ID з `REGION_SOURCES_JSON`. Якщо обидва значення відсутні, завантаження для регіону пропускається. Для плагінів із підтримкою проксі можна додати `<PREFIX>_PROXY_URL`, зокрема `POLTAVA_PROXY_URL` для Полтавщини.
 
@@ -82,7 +85,7 @@ export default { id: 'lviv', affiliation: 'Львівська область', f
 
 ### HTTP-запити та дозвіл на проксі
 
-Плагін отримує [`request`](../scripts/lib/regional-http.js) від ядра. Перший аргумент — шлях відносно налаштованої адреси регіону або повна адреса з тим самим протоколом, хостом і портом. Результат містить `status` і текстове поле `body`.
+Плагін отримує [`request`](../scripts/lib/regional-http.js) від ядра. Перший аргумент — шлях відносно налаштованої адреси регіону або повна адреса з тим самим протоколом, хостом і портом. Результат містить `status` і рядок `body`. Для зображення задайте `encoding: 'base64'`.
 
 ```js
 const index = await request('/index');
@@ -120,7 +123,7 @@ node --test --test-name-pattern='^region kyiv ' tests/regions.test.js
 
 Плагін надає асинхронну функцію `fetch({ url, region, context, request, minBytes })`. За одну спробу вона повертає `{ html, ok, reason? }`. Поле `html` містить рядок зі знімком, який можна повторно розібрати без мережі. Для кількох запитів збережіть відповіді разом із датами й HTTP-статусами, як у [плагіні Полтавщини](../plugins/regions/poltava/). За невалідної відповіді поверніть `ok: false` і коротку причину без адрес чи секретів. Ядро організовує повторні спроби й запис знімка.
 
-Для одного документа використовуйте [pageRegion](../plugins/regions/shared/page.js). Параметр `encoding` запиту приймає `utf-8` (типово) або `windows-1251`. Плагін із кількома запитами на спробу може обмежити їх повторення через `maxFetchAttempts`. Це значення лише зменшує загальну кількість спроб. Для HTML доступні `schedule.parseDocument`, `schedule.DomUtils`, `schedule.tableRows(table)` і `schedule.textFromHtml`.
+Для одного документа використовуйте [pageRegion](../plugins/regions/shared/page.js). Для тексту параметр `encoding` запиту приймає `utf-8` (типово) або `windows-1251`. Плагін із кількома запитами на спробу може обмежити їх повторення через `maxFetchAttempts`. Це значення лише зменшує загальну кількість спроб. Для HTML доступні `schedule.parseDocument`, `schedule.DomUtils`, `schedule.tableRows(table)` і `schedule.textFromHtml`.
 
 За потреби вкажіть у `index.js` додаткові параметри.
 
@@ -128,6 +131,21 @@ node --test --test-name-pattern='^region kyiv ' tests/regions.test.js
 - `usesProxy: true` декларує підтримку проксі. Доступ вмикає окремо супровідник.
 - `singleAttemptInBatch: true` обмежує завантаження однією спробою в загальному запуску.
 - `skipInitialError: true` дозволяє пропустити створення JSON, якщо перша спроба розбору завершилася помилкою.
+
+### Розклади в PNG
+
+Отримуйте зображення тим самим клієнтом, що й перелік публікацій. У локальному знімку збережіть рядок `body` та потрібні для звірки дату й час редакції. Усі перевірки мають працювати повторно без мережі.
+
+```js
+const { status, body } = await request(path, { encoding: 'base64' });
+if (status !== 200 || !body) throw new Error('Missing schedule image');
+// У parse(snapshot, schedule) після вибору відомого макета
+const { data, width, height } = schedule.decodePng(body, expectedWidth, expectedHeight);
+```
+
+[Декодер](../scripts/lib/png.js) приймає до 5 МіБ на зображення та до 8 млн пікселів. Підтримано непрозорі 8-бітні RGB і RGBA без черезрядкового сканування чи додаткових блоків. Результат містить буфер RGBA. Розміри передавайте з перевіреного переліку макетів конкретного плагіна.
+
+Перевірте збіг фактичної дати з написом у файлі, номери й порядок підчерг, межі годин і всі значення. За неоднозначності відхиліть відповідну дату. Лише підтверджені стани передавайте через `schedule.fromHalfHours`. Вхідні зображення, їхні адреси, метадані та оригінальні тексти не повинні потрапляти в логи, опублікований JSON чи артефакти Actions. Зображення для споживачів створюють звичайні рендерери з цього JSON.
 
 ### Черкащина в тестовій гілці
 

@@ -100,3 +100,31 @@ test('shared proxy grants permit one exact page GET even under concurrent failur
   assert.equal(get.mock.callCount(), 1);
   assert.equal(direct.mock.callCount(), 0);
 });
+
+test('binary snapshots keep identical bytes on direct and permitted proxy routes', async t => {
+  const bytes = Buffer.from([0x89, 0, 13, 10, 255, 127]);
+  t.mock.method(globalThis, 'fetch', async () => new Response(bytes));
+  t.mock.method(playwright, 'newContext', async () => ({
+    get: async () => ({ status: () => 200, body: async () => bytes }),
+    dispose: async () => {},
+  }));
+  const http = createRegionalHttp({ source, proxyUrl, proxyEnabled: true });
+  t.after(() => http.close());
+  for (const route of ['direct', 'proxy']) {
+    const result = await http.request('/image', { encoding: 'base64', route });
+    assert.deepEqual(result, { status: 200, body: bytes.toString('base64') });
+  }
+});
+
+test('oversized streamed images are rejected before consuming the whole response', async t => {
+  let cancelled = false;
+  const stream = new ReadableStream({
+    pull(controller) { controller.enqueue(new Uint8Array(1024 * 1024)); },
+    cancel() { cancelled = true; },
+  });
+  t.mock.method(globalThis, 'fetch', async () => new Response(stream));
+  const http = createRegionalHttp({ source });
+  t.after(() => http.close());
+  await assert.rejects(http.request('/image', { encoding: 'base64' }), /request failed/);
+  assert.equal(cancelled, true);
+});
