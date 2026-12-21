@@ -45,9 +45,18 @@ async function direct(url, { method, headers, form, timeoutMs, encoding }) {
   }
 }
 
+// Only a maintainer can grant access to separate image hosts in the source secret.
+// No wildcards, credentials, custom ports, forwarded headers or proxy privileges.
+function allowedImage(base, url) {
+  if (!/^#images=[a-z0-9.,-]+$/i.test(base.hash)) return false;
+  return /\.[a-z]+$/.test(url.hostname) && base.hash.slice(8).toLowerCase().split(',').includes(url.hostname);
+}
+
 export function createRegionalHttp({ source, proxyUrl, proxyEnabled = false, singlePage = false }) {
   let client;
   let closed = false;
+  let remainingImages = 2;
+  let bulletinRequested = false;
   let remaining = singlePage ? 1 : 16; // Per region, including concurrent calls and retries.
 
   async function request(path, { method = 'GET', route = 'direct', timeoutMs = 15_000, headers = {}, form, encoding = 'utf-8' } = {}) {
@@ -60,16 +69,35 @@ export function createRegionalHttp({ source, proxyUrl, proxyEnabled = false, sin
       throw new Error('Restricted request header');
     }
     const url = resolveUrl(path, source);
-    if (!url || !['http:', 'https:'].includes(url.protocol) || url.origin !== new URL(source).origin ||
-        url.username || url.password) throw new Error('Invalid regional destination');
+    if (!url || !['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
+      throw new Error('Invalid regional destination');
+    }
+    const base = new URL(source);
+    if (url.origin !== base.origin) {
+      if (singlePage || method !== 'GET' || route !== 'direct' || Object.keys(headers).length ||
+          base.protocol !== 'https:' || url.protocol !== 'https:' || url.port) {
+        throw new Error('Invalid regional destination');
+      }
+      if (encoding === 'base64' && allowedImage(base, url)) {
+        if (remainingImages-- <= 0) throw new Error('Regional image request limit reached');
+      } else if (encoding === 'utf-8' && base.hash.startsWith('#bulletin=') &&
+          url.href === new URLSearchParams(base.hash.slice(1)).get('bulletin')) {
+        if (bulletinRequested) throw new Error('Regional bulletin request limit reached');
+        bulletinRequested = true;
+      } else {
+        throw new Error('Invalid regional destination');
+      }
+      headers = {};
+    }
     const proxied = route === 'proxy' && proxyEnabled === true;
     if (proxied && !proxyUrl) throw new Error('Regional proxy unavailable');
-    if (proxied && singlePage && (method !== 'GET' || url.href !== new URL(source).href || Object.keys(headers).length)) {
+    if (proxied && singlePage && (method !== 'GET' || url.href !== base.href || Object.keys(headers).length)) {
       throw new Error('Only the configured page may use this proxy');
     }
     if (proxied && remaining-- <= 0) throw new Error('Regional proxy request limit reached');
 
     try {
+      url.hash = '';
       if (!proxied) return await direct(url, { method, headers, form, timeoutMs, encoding });
       // Cache the promise so requests started together share one isolated context.
       if (!client) {

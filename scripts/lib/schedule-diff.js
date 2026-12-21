@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { groupPattern } from './queue.js';
 import path from 'node:path';
 
 const kyivDate = new Intl.DateTimeFormat('sv-SE', {
@@ -78,7 +79,7 @@ export function compareSchedules(previous, current, saved = {}) {
 
   for (const date of dates) {
     for (const [group, schedule] of Object.entries(currentDays.get(date) ?? {}).sort()) {
-      if (!/^GPV\d+\.\d+$/i.test(group)) continue;
+      if (!groupPattern.test(group)) continue;
       const changes = compareGroup(
         halfHours(previousDays.get(date)?.[group], previousColumns),
         halfHours(schedule, currentColumns),

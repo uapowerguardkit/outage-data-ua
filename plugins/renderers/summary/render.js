@@ -1,19 +1,20 @@
 import { formatUkDate, loadDay } from '../shared/schedule.js';
 
 function intervalsFor(hours) {
-  const intervals = [];
+  const confirmed = [];
+  const possible = [];
   for (const [index, state] of hours.entries()) {
     const start = index * 60;
     const end = start + 60;
-    if (state === 'yes' || state === 'maybe') continue;
-    // This card retains the original convention for tentative half-hour windows.
+    if (state === 'yes') continue;
+    const intervals = state === 'maybe' || state === 'mfirst' || state === 'msecond' ? possible : confirmed;
     const from = state === 'second' || state === 'msecond' ? start + 30 : start;
     const to = state === 'first' || state === 'mfirst' ? start + 30 : end;
     const last = intervals.at(-1);
-    if (last && last[1] >= from) last[1] = Math.max(last[1], to);
+    if (last?.[1] === from) last[1] = to;
     else intervals.push([from, to]);
   }
-  return intervals;
+  return { confirmed, possible };
 }
 
 function time(minutes) {
@@ -22,15 +23,17 @@ function time(minutes) {
 }
 
 function showStatus(text, badge, classes, lines = ['—']) {
-  document.querySelector('.summary-status').textContent = text;
-  const status = document.querySelector('.status-badge');
+  const section = document.querySelector('#summary-section').content.cloneNode(true);
+  section.querySelector('.summary-status').textContent = text;
+  const status = section.querySelector('.status-badge');
   status.textContent = badge;
   status.className = classes + ' status-badge';
-  document.querySelector('.summary-intervals').replaceChildren(...lines.map(line => {
+  section.querySelector('.summary-intervals').append(...lines.map(line => {
     const row = document.createElement('div');
     row.textContent = line;
     return row;
   }));
+  card.append(section);
 }
 
 const { region, group, epoch, hours, status, theme } = await loadDay();
@@ -48,9 +51,9 @@ if (status !== 'complete') {
 } else if (hours.every(state => state === 'yes')) {
   showStatus('світло буде весь день', 'ON', 'badge-on', []);
 } else {
-  const intervals = intervalsFor(hours);
-  const text = intervals.length ? 'світло буде відсутнє' : 'За розкладом відключень не очікується';
-  const lines = intervals.map(([start, end]) => `з ${time(start)} до ${time(end)}`);
-  showStatus(text, 'OFF', 'legend-box state-no badge-off', lines.length ? lines : ['—']);
+  const { confirmed, possible } = intervalsFor(hours);
+  const lines = intervals => intervals.map(([start, end]) => `з ${time(start)} до ${time(end)}`);
+  if (confirmed.length) showStatus('світло буде відсутнє', 'OFF', 'legend-box state-no badge-off', lines(confirmed));
+  if (possible.length) showStatus('можливі відключення', '?', 'badge-possible', lines(possible));
 }
 card.dataset.scheduleReady = 'true';

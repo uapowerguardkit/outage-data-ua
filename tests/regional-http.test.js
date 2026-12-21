@@ -128,3 +128,45 @@ test('oversized streamed images are rejected before consuming the whole response
   await assert.rejects(http.request('/image', { encoding: 'base64' }), /request failed/);
   assert.equal(cancelled, true);
 });
+
+test('image grants are exact, limited to two direct downloads and never sent on the wire', async t => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response('abc'));
+  const image = 'https://media.invalid/photo';
+  const configured = source + '#images=media.invalid,other.invalid';
+  const http = createRegionalHttp({ source: configured, proxyUrl, proxyEnabled: true });
+  const binary = { encoding: 'base64' };
+  for (const path of ['https://sub.media.invalid/', 'https://media.invalid.example/', 'https://media.invalid:8443/',
+    'http://media.invalid/', 'https://user@media.invalid/']) {
+    await assert.rejects(http.request(path, binary), /destination/);
+  }
+  for (const options of [{ encoding: 'utf-8' }, { method: 'POST' }, { route: 'proxy' }, { headers: { cookie: 'x' } }]) {
+    await assert.rejects(http.request(image, { ...binary, ...options }), /destination/);
+  }
+  for (const options of [{ source }, { source: configured, singlePage: true }, { source: source + '#images=*.invalid' }]) {
+    await assert.rejects(createRegionalHttp(options).request(image, binary), /destination/);
+  }
+  assert.equal(fetch.mock.callCount(), 0);
+  await http.request(configured);
+  assert.equal(fetch.mock.calls[0].arguments[0].href, source);
+  const attempts = await Promise.allSettled([image, 'https://other.invalid/b', image].map(url => http.request(url, binary)));
+  assert.deepEqual(attempts.map(result => result.value?.body), ['YWJj', 'YWJj', undefined]);
+  assert.match(attempts[2].reason.message, /limit/);
+  assert.equal(fetch.mock.callCount(), 3);
+  for (const call of fetch.mock.calls.slice(1)) {
+    assert.equal(call.arguments[1].redirect, 'error');
+    assert.deepEqual(call.arguments[1].headers, {});
+  }
+});
+
+test('the optional bulletin grant covers exactly one complete URL, once', async t => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response('notice'));
+  const bulletin = 'https://news.invalid/list?channel=1';
+  const http = createRegionalHttp({ source: source + '#bulletin=' + encodeURIComponent(bulletin) });
+  await assert.rejects(http.request(bulletin + '&more=1'), /destination/);
+  await assert.rejects(http.request('https://news.invalid/other'), /destination/);
+  await assert.rejects(http.request(bulletin, { route: 'proxy' }), /destination/);
+  await assert.rejects(http.request(bulletin, { encoding: 'base64' }), /destination/);
+  assert.equal((await http.request(bulletin)).body, 'notice');
+  await assert.rejects(http.request(bulletin), /limit/);
+  assert.equal(fetch.mock.callCount(), 1);
+});

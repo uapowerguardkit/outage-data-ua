@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { groupPattern } from './lib/queue.js';
 import { getRegion } from './lib/regions.js';
 import * as schedule from './lib/schedule.js';
 
@@ -97,7 +98,7 @@ function logFactSummary(regionId, fact) {
   const dayKeys = Object.keys(data).filter(day => /^\d+$/.test(day)).sort((a, b) => Number(a) - Number(b));
   const groupCounts = Object.fromEntries(dayKeys.map(day => [
     day,
-    isObject(data[day]) ? Object.keys(data[day]).filter(key => /^GPV\d+\.\d+$/i.test(key)).length : 0,
+    isObject(data[day]) ? Object.keys(data[day]).filter(key => groupPattern.test(key)).length : 0,
   ]));
   const today = fact?.today ?? null;
   const update = /^[0-9.: /-]+$/.test(fact?.update) ? fact.update : null;

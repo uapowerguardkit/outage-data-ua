@@ -17,12 +17,15 @@ import mykolaiv from '../../plugins/regions/mykolaiv/index.js';
 import volyn from '../../plugins/regions/volyn/index.js';
 import zakarpattia from '../../plugins/regions/zakarpattia/index.js';
 import sumy from '../../plugins/regions/sumy/index.js';
+import ternopil from '../../plugins/regions/ternopil/index.js';
+import chernivtsi from '../../plugins/regions/chernivtsi/index.js';
+import chernihiv from '../../plugins/regions/chernihiv/index.js';
 import embedded from '../../plugins/regions/shared/embedded.js';
 
 export const plugins = [
   cherkasy, kyiv, kyivRegion, odesa, dnipro, poltava,
   rivne, zhytomyr, khmelnytskyi, lviv, zaporizhzhia, ivanoFrankivsk, kharkiv, kirovohrad, mykolaiv,
-  volyn, zakarpattia, sumy,
+  volyn, zakarpattia, sumy, ternopil, chernivtsi, chernihiv,
 ];
 
 function validateId(id) {

@@ -1,3 +1,4 @@
+import { groupPattern } from './queue.js';
 import { Parser } from 'htmlparser2';
 import JSON5 from 'json5';
 import { kyivMidnightEpoch, pad2 } from './kyiv-time.js';
@@ -21,7 +22,7 @@ function buildPreset(groupKeys, update) {
   for (let h = 0; h < 24; h++) timeZone[String(h + 1)] = [`${pad2(h)}-${pad2(h + 1)}`, `${pad2(h)}:00`, `${pad2(h + 1)}:00`];
   const sortKey = k => k.match(/\d+/g).map(Number);
   const keys = [...groupKeys].sort((a, b) => {
-    const [a1, a2] = sortKey(a); const [b1, b2] = sortKey(b);
+    const [a1, a2 = 0] = sortKey(a); const [b1, b2 = 0] = sortKey(b);
     return a1 - b1 || a2 - b2;
   });
   return {
@@ -79,7 +80,7 @@ export function fromHalfHours({ today, days, update = null, attention = null, fa
   for (const [date, rows] of Object.entries(days)) {
     const groups = {};
     for (const [group, halves] of Object.entries(rows)) {
-      if (!/^\d+\.\d+$/.test(group)) throw new Error(`Invalid queue ${group}`);
+      if (!groupPattern.test(`GPV${group}`)) throw new Error(`Invalid queue ${group}`);
       groups[`GPV${group}`] = groupHours(group, halves);
     }
     if (!Object.keys(groups).length) throw new Error(`No queues for ${date}`);

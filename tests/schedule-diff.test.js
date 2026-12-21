@@ -48,3 +48,9 @@ test('the last changes survive metadata updates and the 23-hour day rollover', (
   });
   assert.deepEqual(compareSchedules(nextDay, data({}, tomorrow), changes), {});
 });
+
+test('integer queue labels keep their own half-hour changes', () => {
+  const before = data({ [today]: { GPV12: { 1: 'yes' } } });
+  const after = data({ [today]: { GPV12: { 1: 'second' } } });
+  assert.deepEqual(compareSchedules(before, after), { '2026-03-29': { GPV12: { 30: 'added' } } });
+});

@@ -97,3 +97,8 @@ test('misconfigured overlays fail during planning, before Chromium starts', () =
   const copy = { ...overlay, variant: job => ({ file: job.file, prepare: async () => null }) };
   assert.throws(() => renderPlan(schedule, [full], [copy]), /Duplicate PNG/);
 });
+
+test('whole queues retain their numbers without changing subqueue filenames', () => {
+  const data = { preset: { data: { GPV12: {}, 'GPV2.1': {}, GPV2: {}, 'GPV1.': {}, 'GPV.2': {} } } };
+  assert.deepEqual(renderPlan(data, [full], []).files, ['gpv-2.png', 'gpv-2-1.png', 'gpv-12.png']);
+});

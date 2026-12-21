@@ -16,17 +16,15 @@
       </h1>
 
       <p class="summary-note summary-date">Сьогодні (.. ..),</p>
-
-      <p class="summary-note summary-status">світло буде відсутнє</p>
-
-      <div class="summary-row">
-        <span class="legend-box state-no badge-off status-badge">OFF</span>
-        <div class="summary-intervals">
-          <div>—</div>
-        </div>
-      </div>
     </div>
   </div>
+  <template id="summary-section">
+    <p class="summary-note summary-status"></p>
+    <div class="summary-row">
+      <span class="status-badge"></span>
+      <div class="summary-intervals"></div>
+    </div>
+  </template>
   <script type="module" src="render.js"></script>
 </body>
 </html>

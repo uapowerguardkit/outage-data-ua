@@ -1,7 +1,7 @@
+import { groupPattern } from '../../../scripts/lib/queue.js';
 import { kyivMidnightEpoch, partsAt } from '../../../scripts/lib/kyiv-time.js';
 
 const states = new Set(['yes', 'no', 'maybe', 'first', 'second', 'mfirst', 'msecond']);
-export const groupPattern = /^GPV(\d+)\.(\d+)$/i;
 const groupOrder = new Intl.Collator('en', { numeric: true });
 const dateFormat = new Intl.DateTimeFormat('uk-UA', {
   timeZone: 'Europe/Kyiv', day: 'numeric', month: 'long',

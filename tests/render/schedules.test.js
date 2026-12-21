@@ -146,6 +146,38 @@ test('known outage slots preserve icons and half-hour intervals', async () => {
   });
 });
 
+test('confirmed outages alone keep one OFF section', async () => {
+  await view('summary', withSchedule({ ...allYes(), 1: 'second', 2: 'no', 3: 'first' }), async page => {
+    assert.deepEqual(await page.locator('.summary-status').allTextContents(), ['світло буде відсутнє']);
+    assert.equal(await page.locator('.status-badge').textContent(), 'OFF');
+    assert.deepEqual(await page.locator('.summary-intervals > div').allTextContents(), ['з 00:30 до 02:30']);
+  });
+});
+
+test('summary keeps possible windows separate from adjacent confirmed outages', async () => {
+  const schedule = { ...allYes(), 1: 'msecond', 2: 'maybe', 3: 'no', 4: 'mfirst', 23: 'second', 24: 'maybe' };
+  await view('summary', withSchedule(schedule), async page => {
+    assert.deepEqual(await page.locator('.summary-status').allTextContents(), ['світло буде відсутнє', 'можливі відключення']);
+    assert.deepEqual(await page.locator('.badge-off + .summary-intervals > div').allTextContents(), [
+      'з 02:00 до 03:00', 'з 22:30 до 23:00',
+    ]);
+    assert.deepEqual(await page.locator('.badge-possible + .summary-intervals > div').allTextContents(), [
+      'з 00:30 до 02:00', 'з 03:00 до 03:30', 'з 23:00 до 24:00',
+    ]);
+  });
+});
+
+test('summary with only possible outages never claims confirmed power or an outage', async () => {
+  const schedule = { ...allYes(), 1: 'maybe', 2: 'mfirst', 24: 'msecond' };
+  await view('summary', withSchedule(schedule), async page => {
+    assert.equal(await page.locator('.summary-status').textContent(), 'можливі відключення');
+    assert.equal(await page.locator('.badge-on, .badge-off, .badge-unknown').count(), 0);
+    assert.deepEqual(await page.locator('.badge-possible + .summary-intervals > div').allTextContents(), [
+      'з 00:00 до 01:30', 'з 23:30 до 24:00',
+    ]);
+  });
+});
+
 test('tomorrow never falls back to today, yesterday, or a later available day', async () => {
   const fixture = withSchedule(allYes());
   fixture.fact.data[today - 86400] = { [gpv]: allYes() };

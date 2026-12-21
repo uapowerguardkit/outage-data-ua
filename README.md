@@ -64,14 +64,17 @@ for (const [key, [, start, end]] of Object.entries(preset?.time_zone ?? {})) {
 | Полтавська область | `poltava` | [JSON](https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/poltava.json) · [PNG](images/poltava/) | [@yaroslav2901][alternate] · [@vkardin][intervals] |
 | Рівненська область | `rivne` | [JSON](https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/rivne.json) · [PNG](images/rivne/) | [@yaroslav2901][alternate] · [@vkardin][intervals] |
 | Сумська область | `sumy` | [JSON](https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/sumy.json) · [PNG](images/sumy/) | [@oldevnet][regional] · [@vkardin][intervals] |
+| Тернопільська область | `ternopil` | [JSON](https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/ternopil.json) · [PNG](images/ternopil/) | [@yaroslav2901][alternate] · [@vkardin][intervals] |
 | Харківська область | `kharkiv` | [JSON](https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/kharkiv.json) · [PNG](images/kharkiv/) | [@yaroslav2901][alternate] · [@vkardin][intervals] |
 | Хмельницька область | `khmelnytskyi` | [JSON](https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/khmelnytskyi.json) · [PNG](images/khmelnytskyi/) | [@yaroslav2901][alternate] · [@vkardin][intervals] |
 | Черкаська область | `cherkasy` | [JSON](https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/cherkasy.json) · [PNG](images/cherkasy/) | [@yaroslav2901][alternate] · [@vkardin][intervals] |
+| Чернівецька область | `chernivtsi` | [JSON](https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/chernivtsi.json) · [PNG](images/chernivtsi/) | [@oldevnet][regional] |
+| Чернігівська область | `chernihiv` | [JSON](https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/chernihiv.json) · [PNG](images/chernihiv/) | [@yaroslav2901][alternate] · [@vkardin][intervals] |
 
 ## Як читати JSON
 
 1. **Дата.** Ключі `fact.data` — початки опублікованих діб у секундах Unix. `fact.today` вказує на поточну добу розкладу. Звіряйте дату за `Europe/Kyiv`. Під час переходу на літній чи зимовий час між сусідніми півночами може бути 23 або 25 годин.
-2. **Черга.** Для черги 2.1 виберіть ключ `GPV2.1` у розкладі потрібної доби.
+2. **Черга.** Для черги 2.1 виберіть ключ `GPV2.1`, для цілої черги 12 — `GPV12`. Доступні ключі є в `preset.sch_names`.
 3. **Година.** Кожному ключу відповідає проміжок у `preset.time_zone`. Наприклад, `"1"` зазвичай означає 00:00–01:00.
 
 | Значення | Перші 30 хвилин | Другі 30 хвилин |
@@ -101,7 +104,7 @@ for (const [key, [, start, end]] of Object.entries(preset?.time_zone ?? {})) {
 
 ## Як вибрати PNG
 
-Зображення зберігаються в [`images/<регіон>/`](images/). Номер черги `GPV2.1` у назві файлу перетворюється на `gpv-2-1`. Варіанти із суфіксом `-diff` показують зміни розкладу. Якщо позначок немає, обидві версії однакові.
+Зображення зберігаються в [`images/<регіон>/`](images/). Номер черги `GPV2.1` у назві файлу перетворюється на `gpv-2-1`, а `GPV12` — на `gpv-12`. Варіанти із суфіксом `-diff` показують зміни розкладу. Якщо позначок немає, обидві версії однакові.
 
 ## Як працює система
 
