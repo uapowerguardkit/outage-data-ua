@@ -217,3 +217,32 @@ for (const [id, url] of Object.entries(pageSources)) {
     assert.deepEqual(await readdir(outputDir), []);
   });
 }
+
+test('chernivtsi needs its own grant for the two schedule pages and always reads the bulletin directly', async t => {
+  const { request } = await import('playwright');
+  const outputDir = await workspace(t);
+  const page = 'https://example.invalid/schedule';
+  const bulletin = 'https://news.invalid/posts?area=1';
+  const sources = { chernivtsi: page + '#bulletin=' + encodeURIComponent(bulletin) };
+  t.mock.method(Date, 'now', () => Date.parse('2026-12-31T19:00:00Z'));
+  let body = '<div id="gsv_t"><a href="?next">01.01.2027</a></div>';
+  const direct = t.mock.method(globalThis, 'fetch', async url => new Response(url.href === page ? body : 'direct'));
+  const get = t.mock.fn(async url => ({ status: () => 200, text: async () => url === page ? body : 'next' }));
+  const dispose = t.mock.fn();
+  t.mock.method(request, 'newContext', async () => ({ get, dispose }));
+  const env = { POLTAVA_PROXY_URL: sharedProxy, POLTAVA_PROXY_ENABLED: 'true', FETCH_STRICT: '1' };
+  await fetchRegions({ sources, outputDir, env: { ...env } });
+  assert.deepEqual(direct.mock.calls.map(call => call.arguments[0].href), [page, page + '?next']);
+  assert.equal(get.mock.callCount(), 0);
+
+  await fetchRegions({ sources, outputDir, env: { ...env, CHERNIVTSI_PROXY_ENABLED: 'true' } });
+  assert.deepEqual(get.mock.calls.map(call => call.arguments[0]), [page, page + '?next']);
+  assert.equal(direct.mock.callCount(), 2);
+
+  body = '<div id="gsv_24h_v2"></div>';
+  await fetchRegions({ sources, outputDir, onlyRegion: 'chernivtsi',
+    env: { REGION_PROXY_URL: sharedProxy, REGION_PROXY_ENABLED: 'true', FETCH_STRICT: '1' } });
+  assert.deepEqual(get.mock.calls.slice(2).map(call => call.arguments[0]), [page]);
+  assert.deepEqual(direct.mock.calls.slice(2).map(call => call.arguments[0].href), [bulletin]);
+  assert.equal(dispose.mock.callCount(), 2);
+});

@@ -67,14 +67,14 @@ export async function fetchRegions({
       return;
     }
     const url = sources[region];
-    const singlePage = proxies.has(region) && proxyPolicy(region).singlePage;
+    const proxyPages = proxies.has(region) ? proxyPolicy(region).pages : undefined;
     const http = createRegionalHttp({
-      source: url, singlePage, proxyEnabled: proxies.has(region), proxyUrl: proxies.get(region),
+      source: url, proxyPages, proxyEnabled: proxies.has(region), proxyUrl: proxies.get(region),
     });
     try {
       const options = { region, url, context, minBytes, request: http.request };
       const batch = !onlyRegion || env.FETCH_BATCH === '1';
-      const once = singlePage || (batch && plugin.singleAttemptInBatch);
+      const once = Boolean(proxyPages) || (batch && plugin.singleAttemptInBatch);
       const attempts = once ? 1 : Math.min(retries, plugin.maxFetchAttempts ?? retries);
       const { ok, html } = await fetchSnapshot(plugin, options, attempts, backoffMs);
       if (!ok && env.FETCH_STRICT === '1') throw new Error('No valid snapshot for ' + region);

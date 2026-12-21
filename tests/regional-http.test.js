@@ -87,7 +87,7 @@ test('shared proxy grants permit one exact page GET even under concurrent failur
   const direct = t.mock.method(globalThis, 'fetch', async () => assert.fail('unexpected fallback'));
   const get = t.mock.fn(async () => { throw new Error('network failure'); });
   t.mock.method(playwright, 'newContext', async () => ({ get, dispose: async () => {} }));
-  const http = createRegionalHttp({ source, proxyUrl, proxyEnabled: true, singlePage: true });
+  const http = createRegionalHttp({ source, proxyUrl, proxyEnabled: true, proxyPages: [''] });
   t.after(() => http.close());
   const route = 'proxy';
   await assert.rejects(http.request('/other', { route }), /configured page/);
@@ -142,7 +142,7 @@ test('image grants are exact, limited to two direct downloads and never sent on 
   for (const options of [{ encoding: 'utf-8' }, { method: 'POST' }, { route: 'proxy' }, { headers: { cookie: 'x' } }]) {
     await assert.rejects(http.request(image, { ...binary, ...options }), /destination/);
   }
-  for (const options of [{ source }, { source: configured, singlePage: true }, { source: source + '#images=*.invalid' }]) {
+  for (const options of [{ source }, { source: configured, proxyPages: [''] }, { source: source + '#images=*.invalid' }]) {
     await assert.rejects(createRegionalHttp(options).request(image, binary), /destination/);
   }
   assert.equal(fetch.mock.callCount(), 0);
@@ -169,4 +169,43 @@ test('the optional bulletin grant covers exactly one complete URL, once', async 
   assert.equal((await http.request(bulletin)).body, 'notice');
   await assert.rejects(http.request(bulletin), /limit/);
   assert.equal(fetch.mock.callCount(), 1);
+});
+
+test('a two-page proxy grant reserves each exact URL once, even on failure', async t => {
+  const direct = t.mock.method(globalThis, 'fetch', async () => new Response('notice'));
+  const get = t.mock.fn(async () => { throw new Error('network failure'); });
+  t.mock.method(playwright, 'newContext', async () => ({ get, dispose: async () => {} }));
+  const bulletin = 'https://news.invalid/list';
+  const configured = source + '#bulletin=' + encodeURIComponent(bulletin);
+  const http = createRegionalHttp({ source: configured, proxyUrl, proxyEnabled: true, proxyPages: ['', '?next'] });
+  t.after(() => http.close());
+  const route = 'proxy';
+  for (const path of ['/other', '?next=1', '?next&x=1']) {
+    await assert.rejects(http.request(path, { route }), /configured page/);
+  }
+  await assert.rejects(http.request(bulletin, { route }), /destination/);
+  await assert.rejects(http.request('?next', { route, method: 'POST' }), /configured page/);
+  await assert.rejects(http.request('?next', { route, headers: { cookie: 'value' } }), /configured page/);
+  for (const path of [configured, '?next']) {
+    const results = await Promise.allSettled([http.request(path, { route }), http.request(path, { route })]);
+    assert.match(results[0].reason.message, /failed/);
+    assert.match(results[1].reason.message, /limit/);
+  }
+  await assert.rejects(http.request(source + '#other', { route }), /limit/);
+  assert.deepEqual(get.mock.calls.map(call => call.arguments[0]), [source, source + '?next']);
+  assert.equal(direct.mock.callCount(), 0);
+  assert.equal((await http.request(bulletin)).body, 'notice');
+  assert.equal(direct.mock.callCount(), 1);
+});
+
+test('malformed page grants do not expose the source through URL error metadata', () => {
+  const invalid = 'invalid private value';
+  assert.throws(() => createRegionalHttp({ source: invalid, proxyPages: ['', '?next'] }), error => {
+    assert.equal(error.message, 'Invalid proxy page configuration');
+    assert.equal(error.cause, undefined);
+    assert.equal(error.base, undefined);
+    assert.equal(error.input, undefined);
+    assert.doesNotMatch(JSON.stringify(error), /private value/);
+    return true;
+  });
 });

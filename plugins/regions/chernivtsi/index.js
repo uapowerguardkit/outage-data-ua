@@ -3,7 +3,7 @@ import parse, { dateLabel } from './parse.js';
 
 async function fetchSchedule({ url, request }, now = Date.now()) {
   const { parseDocument, DomUtils: dom } = await import('htmlparser2');
-  const { status, body } = await request(url);
+  const { status, body } = await request(url, { route: 'proxy' });
   if (status !== 200 || !body) throw new Error('Schedule unavailable');
   const doc = parseDocument(body);
   const byId = id => dom.getElementById(id, doc.children);
@@ -21,7 +21,7 @@ async function fetchSchedule({ url, request }, now = Date.now()) {
   if (link) {
     snapshot.next = null;
     if (link.attribs.href) {
-      const response = await request(link.attribs.href).catch(() => null);
+      const response = await request(link.attribs.href, { route: 'proxy' }).catch(() => null);
       if (response?.status === 200) snapshot.next = response.body;
     }
   }
@@ -32,6 +32,7 @@ export default {
   id: 'chernivtsi',
   affiliation: 'Чернівецька область',
   skipInitialError: true,
+  usesProxy: true,
   maxFetchAttempts: 1,
   fetch: fetchSchedule,
   parse,

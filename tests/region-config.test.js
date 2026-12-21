@@ -36,14 +36,14 @@ test('regional sources override the legacy map and matrix credentials apply only
   assert.throws(() => configuredSources({ REGION_SOURCES_JSON: 'private-value' }), /^Error: Invalid REGION_SOURCES_JSON$/);
 });
 
-test('only the three approved regions share a proxy key, each with its own permission', () => {
+test('only the four approved regions share a proxy key, each with its own permission', () => {
   const env = {
     REGION_SOURCES_JSON: JSON.stringify({ 'zhytomyr-legacy': 'legacy-value', 'old-region': 'old-value' }),
     POLTAVA_PROXY_URL: 'private-value',
     POLTAVA_PROXY_ENABLED: 'true',
   };
   const matrix = fetchMatrix(env);
-  const approved = ['poltava', 'zaporizhzhia', 'zhytomyr'];
+  const approved = ['chernivtsi', 'poltava', 'zaporizhzhia', 'zhytomyr'];
   assert.deepEqual(matrix.filter(row => row.proxyKey === 'POLTAVA_PROXY_URL').map(row => row.region).sort(), approved);
   assert.doesNotMatch(JSON.stringify(matrix), /value/);
   for (const region of approved) {

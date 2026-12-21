@@ -5,5 +5,6 @@ developer_instructions = """
 Для таблиці перевір дату за Києвом, черги від 1 до 12, по 48 півгодин, теги та позначки невизначеності. Не додавай номер підчерги. Звір GPV12 з gpv-12.png.
 Відрізняй дату вкладки від дати в таблиці. Якщо поточну добу приховано, вимагай останнє явне підтвердження для всіх груп. Перевір відмову за наявності пізнішого уточнення або винятків.
 Передавай адреси тільки через CHERNIVTSI_SOURCE. Тестуй лише на штучних прикладах. Після зміни формату звір реальний результат поза репозиторієм без виведення адрес і вмісту запитів.
-Запусти node --test tests/chernivtsi.test.js tests/regional-http.test.js tests/render-plan.test.js та node scripts/list-regions.js --matrix.
+Перевір CHERNIVTSI_PROXY_ENABLED незалежно від дозволів інших регіонів. Дозволено не більше одного GET для кожної з двох сторінок. Стрічка підтвердження завжди використовує прямий маршрут.
+Запусти node --test tests/chernivtsi.test.js tests/regional-http.test.js tests/fetch-regions.test.js tests/render-plan.test.js та node scripts/list-regions.js --matrix.
 """
