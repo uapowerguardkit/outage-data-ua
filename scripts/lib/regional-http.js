@@ -28,10 +28,10 @@ async function direct(url, { method, headers, form, timeoutMs, encoding }) {
   }
 }
 
-export function createRegionalHttp({ source, proxyUrl, proxyEnabled = false }) {
+export function createRegionalHttp({ source, proxyUrl, proxyEnabled = false, singlePage = false }) {
   let client;
   let closed = false;
-  let remaining = 16; // Per region, including concurrent calls and retries.
+  let remaining = singlePage ? 1 : 16; // Per region, including concurrent calls and retries.
 
   async function request(path, { method = 'GET', route = 'direct', timeoutMs = 15_000, headers = {}, form, encoding = 'utf-8' } = {}) {
     if (closed) throw new Error('Regional HTTP client closed');
@@ -47,6 +47,9 @@ export function createRegionalHttp({ source, proxyUrl, proxyEnabled = false }) {
         url.username || url.password) throw new Error('Invalid regional destination');
     const proxied = route === 'proxy' && proxyEnabled === true;
     if (proxied && !proxyUrl) throw new Error('Regional proxy unavailable');
+    if (proxied && singlePage && (method !== 'GET' || url.href !== new URL(source).href || Object.keys(headers).length)) {
+      throw new Error('Only the configured page may use this proxy');
+    }
     if (proxied && remaining-- <= 0) throw new Error('Regional proxy request limit reached');
 
     try {

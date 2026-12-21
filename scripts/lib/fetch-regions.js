@@ -2,7 +2,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import * as regions from './regions.js';
-import { secretKeys } from './region-config.js';
+import { proxyPolicy, secretKeys } from './region-config.js';
 import { createRegionalHttp } from './regional-http.js';
 
 async function launchBrowser() {
@@ -33,13 +33,18 @@ export async function fetchRegions({
   sources, onlyRegion, env = process.env, outputDir = 'outputs', launch = launchBrowser,
 }) {
   const proxies = new Map();
-  // Clear inherited source and proxy variables before the first browser launch.
-  for (const id of new Set([...regions.plugins.map(plugin => plugin.id), ...Object.keys(sources)])) {
-    const { sourceKey, proxyKey, proxyFlag } = secretKeys(id);
+  const ids = new Set([...regions.plugins.map(plugin => plugin.id), ...Object.keys(sources)]);
+  // Resolve every grant before clearing a credential shared by multiple clients.
+  for (const id of ids) {
+    const { proxyFlag } = secretKeys(id);
     const enabled = onlyRegion === id ? env.REGION_PROXY_ENABLED ?? env[proxyFlag] : env[proxyFlag];
     if (regions.getRegion(id).usesProxy && enabled === 'true') {
-      proxies.set(id, (onlyRegion === id && env.REGION_PROXY_URL) || env[proxyKey]);
+      proxies.set(id, (onlyRegion === id && env.REGION_PROXY_URL) || env[proxyPolicy(id).key]);
     }
+  }
+  // Clear inherited source and proxy variables before the first browser launch.
+  for (const id of ids) {
+    const { sourceKey, proxyKey, proxyFlag } = secretKeys(id);
     delete env[sourceKey];
     delete env[proxyKey];
     delete env[proxyFlag];
@@ -62,13 +67,15 @@ export async function fetchRegions({
       return;
     }
     const url = sources[region];
+    const singlePage = proxies.has(region) && proxyPolicy(region).singlePage;
     const http = createRegionalHttp({
-      source: url, proxyEnabled: proxies.has(region), proxyUrl: proxies.get(region),
+      source: url, singlePage, proxyEnabled: proxies.has(region), proxyUrl: proxies.get(region),
     });
     try {
       const options = { region, url, context, minBytes, request: http.request };
       const batch = !onlyRegion || env.FETCH_BATCH === '1';
-      const attempts = batch && plugin.singleAttemptInBatch ? 1 : Math.min(retries, plugin.maxFetchAttempts ?? retries);
+      const once = singlePage || (batch && plugin.singleAttemptInBatch);
+      const attempts = once ? 1 : Math.min(retries, plugin.maxFetchAttempts ?? retries);
       const { ok, html } = await fetchSnapshot(plugin, options, attempts, backoffMs);
       if (!ok && env.FETCH_STRICT === '1') throw new Error('No valid snapshot for ' + region);
       const file = path.join(outputDir, region + '.html');

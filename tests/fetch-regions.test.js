@@ -145,3 +145,75 @@ test('a plugin can cap retries across a multi-request snapshot', async t => {
   await assert.rejects(fetchRegions({ sources: { [id]: 'fixture' }, onlyRegion: id, outputDir, env }), /No valid snapshot/);
   assert.equal(fetch.mock.callCount(), 1);
 });
+
+const pageSources = {
+  zhytomyr: 'https://example.invalid/zhytomyr',
+  zaporizhzhia: 'https://example.invalid/zaporizhzhia',
+};
+const sharedProxy = 'http://proxy.invalid:8080';
+
+async function mockPageRequests(t, status = 200) {
+  const { request } = await import('playwright');
+  const direct = t.mock.method(globalThis, 'fetch', async () => new Response('direct'));
+  const get = t.mock.fn(async () => ({
+    status: () => status, text: async () => 'proxy', body: async () => Buffer.from('proxy'),
+  }));
+  const dispose = t.mock.fn();
+  const create = t.mock.method(request, 'newContext', async () => ({ get, dispose }));
+  return { direct, get, create, dispose };
+}
+
+for (const granted of [[], ['zhytomyr'], ['zaporizhzhia'], Object.keys(pageSources)]) {
+  test('local batch sends only ' + (granted.join(' and ') || 'no pages') + ' through the shared proxy', async t => {
+    const outputDir = await workspace(t);
+    const { direct, get, create, dispose } = await mockPageRequests(t);
+    const env = { POLTAVA_PROXY_URL: sharedProxy, POLTAVA_PROXY_ENABLED: String(granted.length === 0) };
+    for (const id of granted) env[id.toUpperCase() + '_PROXY_ENABLED'] = 'true';
+    await fetchRegions({ sources: pageSources, outputDir, env });
+    assert.deepEqual(env, {});
+    assert.deepEqual(get.mock.calls.map(call => call.arguments[0]).sort(), granted.map(id => pageSources[id]).sort());
+    assert.equal(create.mock.callCount(), granted.length);
+    assert.equal(dispose.mock.callCount(), granted.length);
+    for (const call of create.mock.calls) assert.equal(call.arguments[0].proxy.server, sharedProxy);
+    assert.equal(direct.mock.callCount(), Object.keys(pageSources).length - granted.length);
+    for (const id of Object.keys(pageSources)) {
+      const html = await readFile(path.join(outputDir, id + '.html'), 'utf8');
+      assert.equal(html, granted.includes(id) ? 'proxy' : 'direct');
+    }
+  });
+}
+
+for (const [id, url] of Object.entries(pageSources)) {
+  test('matrix permission controls only the selected page for ' + id, async t => {
+    const outputDir = await workspace(t);
+    const { get, direct } = await mockPageRequests(t);
+    for (const enabled of [false, true]) {
+      const env = {
+        REGION_SOURCE: url, REGION_PROXY_URL: sharedProxy, REGION_PROXY_ENABLED: String(enabled),
+        [id.toUpperCase() + '_PROXY_ENABLED']: String(!enabled),
+      };
+      await fetchRegions({ sources: pageSources, onlyRegion: id, outputDir, env });
+      assert.deepEqual(env, {});
+      assert.equal(await readFile(path.join(outputDir, id + '.html'), 'utf8'), enabled ? 'proxy' : 'direct');
+    }
+    assert.deepEqual(await readdir(outputDir), [id + '.html']);
+    assert.equal(get.mock.callCount(), 1);
+    assert.equal(get.mock.calls[0].arguments[0], url);
+    assert.equal(direct.mock.callCount(), 1);
+  });
+
+  test('a failed proxy GET is never retried or sent directly for ' + id, async t => {
+    const outputDir = await workspace(t);
+    const { get, direct } = await mockPageRequests(t, 503);
+    const env = {
+      REGION_PROXY_ENABLED: 'true', REGION_PROXY_URL: sharedProxy,
+      FETCH_STRICT: '1', MAX_FETCH_RETRY: '3', FETCH_BACKOFF_MS: '0',
+    };
+    t.mock.method(Math, 'random', () => 0);
+    await assert.rejects(fetchRegions({ sources: pageSources, onlyRegion: id, outputDir, env }), /No valid snapshot/);
+    assert.equal(get.mock.callCount(), 1);
+    assert.equal(get.mock.calls[0].arguments[0], url);
+    assert.equal(direct.mock.callCount(), 0);
+    assert.deepEqual(await readdir(outputDir), []);
+  });
+}

@@ -82,3 +82,21 @@ test('legacy pages are decoded to the same text on both routes', async t => {
     assert.equal(body, 'Черга 1');
   }
 });
+
+test('shared proxy grants permit one exact page GET even under concurrent failures', async t => {
+  const direct = t.mock.method(globalThis, 'fetch', async () => assert.fail('unexpected fallback'));
+  const get = t.mock.fn(async () => { throw new Error('network failure'); });
+  t.mock.method(playwright, 'newContext', async () => ({ get, dispose: async () => {} }));
+  const http = createRegionalHttp({ source, proxyUrl, proxyEnabled: true, singlePage: true });
+  t.after(() => http.close());
+  const route = 'proxy';
+  await assert.rejects(http.request('/other', { route }), /configured page/);
+  await assert.rejects(http.request('?extra=1', { route }), /configured page/);
+  await assert.rejects(http.request(source, { method: 'POST', route }), /configured page/);
+  await assert.rejects(http.request(source, { headers: { 'x-test': 'a' }, route }), /configured page/);
+  const outcomes = await Promise.allSettled([http.request(source, { route }), http.request(source, { route })]);
+  assert.match(outcomes[0].reason.message, /failed/);
+  assert.match(outcomes[1].reason.message, /limit/);
+  assert.equal(get.mock.callCount(), 1);
+  assert.equal(direct.mock.callCount(), 0);
+});

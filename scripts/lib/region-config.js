@@ -20,6 +20,15 @@ export function secretKeys(region) {
   return { sourceKey: prefix + '_SOURCE', proxyKey: prefix + '_PROXY_URL', proxyFlag: prefix + '_PROXY_ENABLED' };
 }
 
+// Only these two pages may share the existing proxy credential. Permissions
+// stay regional, and the client restricts each one to a single exact GET.
+const sharedPages = new Set(['zhytomyr', 'zaporizhzhia']);
+
+export function proxyPolicy(region) {
+  const singlePage = sharedPages.has(region);
+  return { singlePage, key: secretKeys(singlePage ? 'poltava' : region).proxyKey };
+}
+
 function regionIds(legacy) {
   return new Set([...plugins.map(p => p.id), ...Object.keys(legacy)]);
 }
@@ -34,7 +43,7 @@ export function fetchMatrix(env) {
     return {
       region, browser: Boolean(plugin.browser), usesProxy: Boolean(plugin.usesProxy),
       hasLegacy: Object.hasOwn(legacy, region) && Boolean(legacy[region]),
-      ...secretKeys(region),
+      ...secretKeys(region), proxyKey: proxyPolicy(region).key,
     };
   });
 }
