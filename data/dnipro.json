@@ -1,6 +1,6 @@
 {
   "regionId": "dnipro",
-  "lastUpdated": "2026-12-21T14:56:04.203Z",
+  "lastUpdated": "2026-12-21T15:01:42.595Z",
   "fact": {
     "data": {
       "1797804000": {
@@ -7305,19 +7305,21 @@
     },
     "updateFact": "21.12.2026 14:02"
   },
-  "attention": null,
+  "attention": {
+    "text": "Ми проводимо технічні роботи, деякі сервіси тимчасово недоступні. Повідомляйте про відсутність світла в чат-боті Viber або Telegram"
+  },
   "lastUpdateStatus": {
     "status": "parsed",
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-21T14:56:04.202Z",
-    "attempt": 64362
+    "at": "2026-12-21T15:01:42.595Z",
+    "attempt": 64363
   },
   "meta": {
     "schemaVersion": "1.0.0",
     "contentHash": "b13f5bda0e02319099a99a8d16262f8d80b8d09faaa5f63ec6b97fed08b27afb",
-    "attentionHash": null
+    "attentionHash": "28467b66624af88f197c634e6d3e6c43c8438f290e0c5fcba88e5fa8155960d9"
   },
   "regionAffiliation": "Дніпро та обл."
 }
