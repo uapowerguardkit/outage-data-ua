@@ -173,6 +173,19 @@ test('notice for tomorrow is kept in attention without adding a day', () => {
   assert.match(attention, /буде опубліковано пізніше\.$/);
 });
 
+test('notices and update times use text nodes, ignoring hidden markup', () => {
+  const hidden = `<script>Оновлено: 14 грудня 2026 23:59</script>
+    <style>Приховано</style><!-- 15 грудня 2026 року -->
+    <template><div>Інший текст</div></template>`;
+  const fragment = `<div data-time="2 > 1">Час&nbsp;&amp; дата<br/>Зміни</div>
+    <ul><li>Черга &#49;</li><li>Черга &#x32;</li></ul>`;
+  const before = parseSnapshot(snapshot([today(body)]));
+  const after = parseSnapshot(snapshot([today(hidden + body), tomorrow(hidden + fragment)]));
+  assert.equal(after.attention, before.attention + '\nЧас & дата\nЗміни\nЧерга 1\nЧерга 2');
+  assert.deepEqual(after.fact, before.fact);
+  assert.deepEqual(after.preset, before.preset);
+});
+
 test('request dates follow the Kyiv calendar', () => {
   assert.deepEqual(poltava.requestDates(Date.parse('2026-12-31T22:30:00Z')), ['01-01-2027', '02-01-2027']);
 });

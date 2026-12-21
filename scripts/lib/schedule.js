@@ -95,14 +95,14 @@ export function fromHalfHours({ today, days, update = null, attention = null, fa
   };
 }
 
-// Read text nodes only. Stop at the first matching block and discard truncated
-// messages to avoid including unrelated content from the rest of the page.
-export function textFromBlock(html, className) {
-  if (!html.includes(className)) return null;
+// Read text nodes from an entire fragment or its first matching block.
+// A fragment starts inside an implicit root. A selected block must close explicitly.
+function readText(html, className, breaks) {
+  if (className && !html.includes(className)) return null;
   const parts = [];
-  let depth = 0;
+  let depth = className ? 0 : 1;
   let skipped = 0;
-  let complete = false;
+  let complete = !className;
   const parser = new Parser({
     onopentag(name, attributes) {
       if (skipped || ['script', 'style', 'template', 'noscript'].includes(name)) {
@@ -120,7 +120,7 @@ export function textFromBlock(html, className) {
         return;
       }
       if (!depth) return;
-      if (name === 'p' || name === 'br') parts.push('\n');
+      if (breaks.includes(name)) parts.push('\n');
       if (--depth === 0) {
         complete = !implied;
         parser.pause();
@@ -133,6 +133,14 @@ export function textFromBlock(html, className) {
     .map(line => line.replace(/\s+/g, ' ').trim())
     .filter(Boolean)
     .join('\n') || null;
+}
+
+export function textFromBlock(html, className) {
+  return readText(html, className, ['p', 'br']);
+}
+
+export function textFromHtml(html) {
+  return readText(html, null, ['p', 'br', 'div', 'li']) ?? '';
 }
 
 // Accept comments, single quotes and unquoted keys without executing page code.

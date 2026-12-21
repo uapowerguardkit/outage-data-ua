@@ -6,25 +6,6 @@ const HALF_STATE = { s1: 'on', s2: 'off', s3: 'maybe' };
 // Every schedule table must list all of these queues.
 const GROUPS = ['1.1', '1.2', '2.1', '2.2', '3.1', '3.2', '4.1', '4.2', '5.1', '5.2', '6.1', '6.2'];
 
-function decodeEntities(s) {
-  return s
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
-    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#039;|&apos;/g, "'")
-    .replace(/&amp;/g, '&');
-}
-
-function htmlToText(html) {
-  return decodeEntities(html
-    .replace(/<(style|script)\b[\s\S]*?<\/\1>/gi, '')
-    .replace(/<br\s*\/?>|<\/p>|<\/div>|<\/li>/gi, '\n')
-    .replace(/<[^>]*>/g, ''))
-    .split('\n')
-    .map(line => line.replace(/\s+/g, ' ').trim())
-    .filter(Boolean)
-    .join('\n');
-}
-
 // Keep each row in source order, one state per half hour.
 function parseGpvTable(body) {
   const start = body.indexOf('<table class="gpv-table"');
@@ -53,8 +34,8 @@ function parseGpvTable(body) {
 }
 
 // "Оновлено: 14 грудня 2026 14:51" → "14.12.2026 14:51"
-function parseUpdated(body) {
-  const m = htmlToText(body).match(/Оновлено:\s*(\d{1,2})\s+([а-яіїєґ']+)\s+(\d{4})\s+(\d{1,2}):(\d{2})/i);
+function parseUpdated(text) {
+  const m = text.match(/Оновлено:\s*(\d{1,2})\s+([а-яіїєґ']+)\s+(\d{4})\s+(\d{1,2}):(\d{2})/i);
   if (!m) return null;
   const month = ukMonthNumber(m[2]);
   if (!month) return null;
@@ -67,10 +48,10 @@ function updateKey(update) {
 }
 
 // Notice above the table, e.g. "… 14 грудня 2026 року з 00:00 по 00:30 застосовується ГПВ в обсязі 1.5 черги …"
-function noticeText(body) {
+function noticeText(body, textFromHtml) {
   const cut = ['<p class="gpv-title"', '<div class="gpv-box"', '<table'].map(s => body.indexOf(s)).filter(i => i !== -1);
   const head = cut.length ? body.slice(0, Math.min(...cut)) : body;
-  return htmlToText(head) || null;
+  return textFromHtml(head) || null;
 }
 
 // Emergency outage schedule (ГАВ, unloadingtypeid = 1).
@@ -106,15 +87,15 @@ function scheduleDate(notice) {
 }
 
 // One day's response → { groups, notice, update }; `groups` is null when only a notice (or nothing) is published.
-function parseDay({ date, status, body }) {
+function parseDay({ date, status, body }, textFromHtml) {
   if (status !== 200) throw new Error(`HTTP ${status} for ${date}`);
   const text = String(body || '');
   const groups = parseGpvTable(text);
-  const notice = noticeText(text);
+  const notice = noticeText(text, textFromHtml);
   if (groups && scheduleDate(notice) !== date) {
     throw new Error(`Missing or mismatched schedule date for ${date}`);
   }
-  return { groups, notice, update: groups && parseUpdated(text) };
+  return { groups, notice, update: groups && parseUpdated(textFromHtml(text)) };
 }
 
 export default function parse(html, schedule) {
@@ -123,7 +104,7 @@ export default function parse(html, schedule) {
   if (!todayResponse) throw new Error('Schedule snapshot has no days');
 
   const today = isoDate(todayResponse.date);
-  const current = parseDay(todayResponse);
+  const current = parseDay(todayResponse, schedule.textFromHtml);
   if (!current.groups) throw new Error(`No schedule table for ${todayResponse.date}`);
 
   const rows = { [today]: current.groups };
@@ -134,7 +115,7 @@ export default function parse(html, schedule) {
     const tomorrow = isoDate(expectedDate);
     try {
       if (tomorrowResponse.date !== expectedDate) throw new Error('Unexpected next day');
-      const next = parseDay(tomorrowResponse);
+      const next = parseDay(tomorrowResponse, schedule.textFromHtml);
       if (next.groups) rows[tomorrow] = next.groups;
       parsed.push(next);
     } catch {

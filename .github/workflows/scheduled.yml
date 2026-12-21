@@ -64,89 +64,30 @@ jobs:
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
   fetch:
-    name: Fetch ${{ matrix.region }}
+    name: ${{ matrix.region }}
     needs: discover
     if: needs.discover.outputs.matrix != '[]'
-    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(needs.discover.outputs.matrix) }}
-    steps:
-      # Pass only a boolean to setup. The source and proxy belong to the fetch step.
-      - name: Check whether this region has a source
-        id: source
-        env:
-          CONFIGURED: ${{ (secrets[matrix.sourceKey] || matrix.hasLegacy) && 'true' || 'false' }}
-        run: echo "configured=$CONFIGURED" >> "$GITHUB_OUTPUT"
-
-      - name: Checkout fetch plugins
-        if: steps.source.outputs.configured == 'true'
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: ${{ needs.discover.outputs.base_sha }}
-          fetch-depth: 1
-          persist-credentials: false
-          sparse-checkout: |
-            scripts
-            plugins
-            data
-
-      - name: Setup Node.js
-        if: steps.source.outputs.configured == 'true'
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: '24'
-          cache: 'npm'
-
-      - name: Install dependencies
-        if: steps.source.outputs.configured == 'true'
-        run: npm ci --ignore-scripts --no-audit --no-fund
-
-      - name: Cache Playwright browsers
-        id: playwright-cache
-        if: steps.source.outputs.configured == 'true' && matrix.browser
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-chromium-shell-${{ hashFiles('node_modules/playwright-core/browsers.json') }}
-
-      - name: Ensure Playwright Chromium is installed
-        if: steps.source.outputs.configured == 'true' && matrix.browser && steps.playwright-cache.outputs.cache-hit != 'true'
-        run: node_modules/.bin/playwright install --only-shell chromium
-
-      - name: Fetch regional snapshot
-        if: steps.source.outputs.configured == 'true'
-        env:
-          REGION: ${{ matrix.region }}
-          REGION_SOURCE: ${{ secrets[matrix.sourceKey] }}
-          # Preserve masking of the legacy secret as a whole during migration.
-          REGION_SOURCES_JSON: ${{ matrix.hasLegacy && !secrets[matrix.sourceKey] && secrets.REGION_SOURCES_JSON || '' }}
-          # A plugin cannot grant itself access. Only a maintainer can enable a region.
-          REGION_PROXY_ENABLED: ${{ matrix.usesProxy && vars[matrix.proxyFlag] == 'true' && 'true' || 'false' }}
-          REGION_PROXY_URL: ${{ matrix.usesProxy && vars[matrix.proxyFlag] == 'true' && secrets[matrix.proxyKey] || '' }}
-          FETCH_STRICT: '1'
-          FETCH_BATCH: ${{ inputs.region == '' && '1' || '0' }}
-        run: node scripts/fetch-regions.js
-
-      # Parse on the fetch runner. Raw HTML must never be uploaded.
-      - name: Normalize the regional schedule
-        if: steps.source.outputs.configured == 'true'
-        env:
-          REGION: ${{ matrix.region }}
-          RESTRICTED_SOURCE_TERMS: ${{ secrets.RESTRICTED_SOURCE_TERMS }}
-        run: |
-          node scripts/parse-fact.js --strict --pretty --region "$REGION" \
-            --in "outputs/$REGION.html" --out "data/$REGION.json"
-
-      - name: Share only the normalized schedule
-        if: steps.source.outputs.configured == 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: schedule-${{ matrix.region }}
-          path: data/${{ matrix.region }}.json
-          retention-days: 1
-          if-no-files-found: error
+    # Resolve dynamic keys at the workflow call boundary. The called runner only
+    # receives the named secrets for this region, never the repository context.
+    uses: ./.github/workflows/fetch-region.yml
+    with:
+      base_sha: ${{ needs.discover.outputs.base_sha }}
+      region: ${{ matrix.region }}
+      browser: ${{ matrix.browser }}
+      batch: ${{ inputs.region == '' }}
+      proxy_enabled: ${{ matrix.usesProxy && vars[matrix.proxyFlag] == 'true' }}
+    secrets:
+      source: >-
+        ${{ endsWith(matrix.sourceKey, '_SOURCE') &&
+            (secrets[matrix.sourceKey] || (matrix.hasLegacy && fromJSON(secrets.REGION_SOURCES_JSON)[matrix.region])) || '' }}
+      proxy_url: >-
+        ${{ matrix.usesProxy && vars[matrix.proxyFlag] == 'true' &&
+            endsWith(matrix.proxyKey, '_PROXY_URL') && secrets[matrix.proxyKey] || '' }}
+      restricted_terms: ${{ secrets.RESTRICTED_SOURCE_TERMS }}
 
   # Test the same revision once, in parallel with network requests.
   checks:
@@ -156,9 +97,13 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ needs.discover.outputs.base_sha }}
+          ref: ${{ github.ref }}
           fetch-depth: 1
           persist-credentials: false
+      - name: Verify the selected snapshot
+        env:
+          BASE_SHA: ${{ needs.discover.outputs.base_sha }}
+        run: test "$(git rev-parse HEAD)" = "$BASE_SHA"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24'
@@ -188,9 +133,14 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ needs.discover.outputs.base_sha }}
+          ref: ${{ github.ref }}
           fetch-depth: 1
           persist-credentials: false
+
+      - name: Verify the selected snapshot
+        env:
+          BASE_SHA: ${{ needs.discover.outputs.base_sha }}
+        run: test "$(git rev-parse HEAD)" = "$BASE_SHA"
 
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -243,9 +193,14 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ needs.discover.outputs.base_sha }}
+          ref: ${{ github.ref }}
           fetch-depth: 1
           persist-credentials: false
+
+      - name: Verify the selected snapshot
+        env:
+          BASE_SHA: ${{ needs.discover.outputs.base_sha }}
+        run: test "$(git rev-parse HEAD)" = "$BASE_SHA"
 
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -326,9 +281,14 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ needs.discover.outputs.base_sha }}
+          ref: ${{ github.ref }}
           fetch-depth: 1
           persist-credentials: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Verify the selected snapshot
+        env:
+          BASE_SHA: ${{ needs.discover.outputs.base_sha }}
+        run: test "$(git rev-parse HEAD)" = "$BASE_SHA"
 
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4

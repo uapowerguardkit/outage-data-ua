@@ -1,0 +1,114 @@
+name: Regional schedule
+
+on:
+  workflow_call:
+    inputs:
+      base_sha:
+        required: true
+        type: string
+      region:
+        required: true
+        type: string
+      browser:
+        required: true
+        type: boolean
+      batch:
+        required: true
+        type: boolean
+      proxy_enabled:
+        required: true
+        type: boolean
+    secrets:
+      source:
+        required: false
+      proxy_url:
+        required: false
+      restricted_terms:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  snapshot:
+    name: Fetch and parse
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      # Pass only a boolean to setup. The source and proxy belong to the fetch step.
+      - name: Check whether this region has a source
+        id: source
+        env:
+          CONFIGURED: ${{ secrets.source && 'true' || 'false' }}
+        run: echo "configured=$CONFIGURED" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout fetch plugins
+        if: steps.source.outputs.configured == 'true'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout: |
+            scripts
+            plugins
+            data
+
+      - name: Verify the selected snapshot
+        if: steps.source.outputs.configured == 'true'
+        env:
+          BASE_SHA: ${{ inputs.base_sha }}
+        run: test "$(git rev-parse HEAD)" = "$BASE_SHA"
+
+      - name: Setup Node.js
+        if: steps.source.outputs.configured == 'true'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        if: steps.source.outputs.configured == 'true'
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        if: steps.source.outputs.configured == 'true' && inputs.browser
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-chromium-shell-${{ hashFiles('node_modules/playwright-core/browsers.json') }}
+
+      - name: Ensure Playwright Chromium is installed
+        if: steps.source.outputs.configured == 'true' && inputs.browser && steps.playwright-cache.outputs.cache-hit != 'true'
+        run: node_modules/.bin/playwright install --only-shell chromium
+
+      - name: Fetch regional snapshot
+        if: steps.source.outputs.configured == 'true'
+        env:
+          REGION: ${{ inputs.region }}
+          REGION_SOURCE: ${{ secrets.source }}
+          REGION_PROXY_ENABLED: ${{ inputs.proxy_enabled }}
+          REGION_PROXY_URL: ${{ secrets.proxy_url }}
+          FETCH_STRICT: '1'
+          FETCH_BATCH: ${{ inputs.batch && '1' || '0' }}
+        run: node scripts/fetch-regions.js
+
+      # Parse on the fetch runner. Raw HTML must never be uploaded.
+      - name: Normalize the regional schedule
+        if: steps.source.outputs.configured == 'true'
+        env:
+          REGION: ${{ inputs.region }}
+          RESTRICTED_SOURCE_TERMS: ${{ secrets.restricted_terms }}
+        run: |
+          node scripts/parse-fact.js --strict --pretty --region "$REGION" \
+            --in "outputs/$REGION.html" --out "data/$REGION.json"
+
+      - name: Share only the normalized schedule
+        if: steps.source.outputs.configured == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: schedule-${{ inputs.region }}
+          path: data/${{ inputs.region }}.json
+          retention-days: 1
+          if-no-files-found: error
