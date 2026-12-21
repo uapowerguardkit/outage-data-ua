@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { getRegion } from '../scripts/lib/regions.js';
+import * as schedule from '../scripts/lib/schedule.js';
 import { parseFile } from '../scripts/parse-fact.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -87,6 +88,26 @@ test('parser stores the attention banner without changing contentHash', async ()
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test('embedded notices read only the first complete block of visible text', () => {
+  const parse = html => getRegion('kyiv').parse(
+    `<script>DisconSchedule.fact = ${JSON.stringify(incident.fact)};</script>${html}`, schedule,
+  ).attention;
+  const banner = `<div class="m-attention__text">Інше повідомлення</div>`;
+  assert.equal(parse(`
+    <!-- ${banner} -->
+    <script>${banner}</script><template>${banner}</template>
+    <div class="m-attention__text-extra">Сторонній текст</div>
+    <div class='dialog m-attention__text active'>
+      <p data-extra="1 > 0">Перший&nbsp;<strong>рядок</strong> &amp; &#50;</p>
+      <div>Другий<br/>третій<noscript>Пропустити</noscript></div>
+      <style>Прихований текст</style><script>Додатковий текст</script>
+      <template><div>Приховано</div></template>
+    </div>${banner}`), 'Перший рядок & 2\nДругий\nтретій');
+  assert.equal(parse('<div class="m-attention__text"><p>Обрізане повідомлення</p>'), null);
+  assert.equal(parse('<div class="m-attention__text"><br>&nbsp;</div>'), null);
+  assert.equal(parse('<div class="m-attention__text">1 &lt; 2 &amp;lt; 3</div>'), '1 < 2 &lt; 3');
 });
 
 test('embedded literals keep their exact hash and executable expressions are rejected', async t => {

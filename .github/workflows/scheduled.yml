@@ -29,10 +29,11 @@ jobs:
       matrix: ${{ steps.regions.outputs.matrix }}
     steps:
       - name: Checkout last published snapshot
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.ref }}
           fetch-depth: 1
+          persist-credentials: false
           sparse-checkout: |
             scripts
             plugins/regions
@@ -49,9 +50,9 @@ jobs:
         run: bash scripts/check-repository-size.sh "$GITHUB_REPOSITORY"
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: '20'
+          node-version: '24'
 
       - name: Build fetch matrix from registered plugins
         id: regions
@@ -81,10 +82,11 @@ jobs:
 
       - name: Checkout fetch plugins
         if: steps.source.outputs.configured == 'true'
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ needs.discover.outputs.base_sha }}
           fetch-depth: 1
+          persist-credentials: false
           sparse-checkout: |
             scripts
             plugins
@@ -92,19 +94,19 @@ jobs:
 
       - name: Setup Node.js
         if: steps.source.outputs.configured == 'true'
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: '20'
+          node-version: '24'
           cache: 'npm'
 
       - name: Install dependencies
         if: steps.source.outputs.configured == 'true'
-        run: npm ci --ignore-scripts
+        run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Cache Playwright browsers
         id: playwright-cache
         if: steps.source.outputs.configured == 'true' && matrix.browser
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-chromium-shell-${{ hashFiles('node_modules/playwright-core/browsers.json') }}
@@ -139,7 +141,7 @@ jobs:
 
       - name: Share only the normalized schedule
         if: steps.source.outputs.configured == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: schedule-${{ matrix.region }}
           path: data/${{ matrix.region }}.json
@@ -152,16 +154,17 @@ jobs:
     needs: discover
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ needs.discover.outputs.base_sha }}
           fetch-depth: 1
-      - uses: actions/setup-node@v4
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: '20'
+          node-version: '24'
           cache: 'npm'
-      - run: npm ci --ignore-scripts
-      - uses: actions/cache@v4
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         id: playwright-cache
         with:
           path: ~/.cache/ms-playwright
@@ -183,18 +186,19 @@ jobs:
       updates: ${{ steps.plan-render.outputs.updates }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ needs.discover.outputs.base_sha }}
           fetch-depth: 1
+          persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: '20'
+          node-version: '24'
 
       - name: Download available schedules
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: schedule-*
           path: candidate-data/
@@ -209,7 +213,7 @@ jobs:
 
       - name: Upload JSON data as artifact
         if: steps.plan-render.outputs.updates != '[]'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: json-data
           path: candidate-data/
@@ -237,23 +241,24 @@ jobs:
       FORCE_RENDER: ${{ inputs.force_render }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ needs.discover.outputs.base_sha }}
           fetch-depth: 1
+          persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: '20'
+          node-version: '24'
           cache: 'npm'
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Cache Playwright browsers
         id: playwright-cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-chromium-shell-${{ hashFiles('node_modules/playwright-core/browsers.json') }}
@@ -263,30 +268,37 @@ jobs:
         run: node_modules/.bin/playwright install --only-shell chromium
 
       - name: Download JSON data artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: json-data
           path: candidate-data/
 
-      - name: Render images for ${{ matrix.region }}
-        run: node scripts/batch-render.js --region "$REGION" --output-dir "$RENDER_OUTPUT"
-
-      - name: Compress images with pngquant
+      - name: Render images and prepare the compressor
         shell: bash
         run: |
           set -euo pipefail
-          # Resolve the installed binary once, avoiding an npm process for every image.
-          pngquant=$(node --input-type=module -e "import binary from 'pngquant-bin'; console.log(binary)")
-          export OMP_NUM_THREADS=1
-          find "$RENDER_OUTPUT/$REGION" -name '*.png' -print0 |
-            xargs -0 -r -P 4 -n 1 "$pngquant" --force --ext .png --quality 65-80 --skip-if-larger ||
-            echo "Some PNGs retained their original quality or size."
+          # Install from the signed runner distribution while the browser renders.
+          (
+            if ! command -v pngquant >/dev/null; then
+              sudo apt-get install -y --no-install-recommends pngquant || {
+                sudo apt-get update -qq
+                sudo apt-get install -y --no-install-recommends pngquant
+              }
+            fi
+            pngquant --version
+          ) &
+          install_pid=$!
+          node scripts/batch-render.js --region "$REGION" --output-dir "$RENDER_OUTPUT"
+          wait "$install_pid"
+
+      - name: Compress images with pngquant
+        run: bash scripts/compress-images.sh "$RENDER_OUTPUT/$REGION"
 
       - name: Verify all expected PNGs and stamp render state
         run: node scripts/plan-render.js --stamp
 
       - name: Upload images as artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: images-${{ matrix.region }}
           path: rendered/
@@ -312,19 +324,19 @@ jobs:
       FORCE_RENDER: ${{ inputs.force_render }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ needs.discover.outputs.base_sha }}
           fetch-depth: 1
           persist-credentials: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: '20'
+          node-version: '24'
 
       - name: Download JSON data artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: json-data
           path: candidate-data/
@@ -332,7 +344,7 @@ jobs:
       - name: Download completed region artifacts
         if: needs.render-images.result != 'skipped'
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: images-*
           path: rendered-artifacts/

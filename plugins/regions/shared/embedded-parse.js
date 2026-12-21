@@ -34,37 +34,6 @@ function extractObject(html, key) {
   throw new Error(`Unbalanced braces while extracting ${key} object`);
 }
 
-// Text of the «Шановні клієнти!» window (`.m-attention__text`) as plain text, one line per paragraph or line break.
-// Returns null when the page has no such block or it is empty.
-function extractAttention(html) {
-  const idx = html.indexOf('class="m-attention__text"');
-  if (idx === -1) return null;
-  const start = html.indexOf('>', idx) + 1;
-  // Find the matching </div>, counting nested divs
-  const divRe = /<\/?div\b[^>]*>/gi;
-  divRe.lastIndex = start;
-  let depth = 1;
-  let end = -1;
-  let m;
-  while ((m = divRe.exec(html))) {
-    depth += m[0][1] === '/' ? -1 : 1;
-    if (depth === 0) { end = m.index; break; }
-  }
-  if (end === -1) return null;
-  const text = html.slice(start, end)
-    .replace(/<br\s*\/?>|<\/p>/gi, '\n')
-    .replace(/<[^>]*>/g, '')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&amp;/g, '&')
-    .split('\n')
-    .map(line => line.replace(/\s+/g, ' ').trim())
-    .filter(Boolean)
-    .join('\n');
-  return text || null;
-}
-
 export default function parse(html, schedule) {
   const rawFact = extractObject(html, 'fact');
   const fact = schedule.parseLiteral(rawFact);
@@ -78,5 +47,6 @@ export default function parse(html, schedule) {
     // its original bytes to the legacy hash if it was extracted successfully.
     if (rawPreset) console.warn('[WARN] Invalid weekly schedule');
   }
-  return schedule.fromEmbedded({ fact, preset, rawFact, rawPreset, attention: extractAttention(html) });
+  const attention = schedule.textFromBlock(html, 'm-attention__text');
+  return schedule.fromEmbedded({ fact, preset, rawFact, rawPreset, attention });
 }

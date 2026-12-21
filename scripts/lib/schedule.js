@@ -1,3 +1,4 @@
+import { Parser } from 'htmlparser2';
 import JSON5 from 'json5';
 import { kyivMidnightEpoch, pad2 } from './kyiv-time.js';
 
@@ -92,6 +93,46 @@ export function fromHalfHours({ today, days, update = null, attention = null, fa
       return String(dayEpoch(date));
     }),
   };
+}
+
+// Read text nodes only. Stop at the first matching block and discard truncated
+// messages to avoid including unrelated content from the rest of the page.
+export function textFromBlock(html, className) {
+  if (!html.includes(className)) return null;
+  const parts = [];
+  let depth = 0;
+  let skipped = 0;
+  let complete = false;
+  const parser = new Parser({
+    onopentag(name, attributes) {
+      if (skipped || ['script', 'style', 'template', 'noscript'].includes(name)) {
+        skipped++;
+      } else if (depth || attributes.class?.split(/\s+/).includes(className)) {
+        depth++;
+      }
+    },
+    ontext(text) {
+      if (depth && !skipped) parts.push(text);
+    },
+    onclosetag(name, implied) {
+      if (skipped) {
+        skipped--;
+        return;
+      }
+      if (!depth) return;
+      if (name === 'p' || name === 'br') parts.push('\n');
+      if (--depth === 0) {
+        complete = !implied;
+        parser.pause();
+      }
+    },
+  });
+  parser.end(html);
+  if (!complete) return null;
+  return parts.join('').split('\n')
+    .map(line => line.replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+    .join('\n') || null;
 }
 
 // Accept comments, single quotes and unquoted keys without executing page code.
