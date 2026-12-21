@@ -1,6 +1,6 @@
 {
   "regionId": "kirovohrad",
-  "lastUpdated": "2026-12-21T18:34:01.099Z",
+  "lastUpdated": "2026-12-21T19:01:44.575Z",
   "fact": {
     "data": {
       "1797804000": {
@@ -52,7 +52,7 @@
           "19": "yes",
           "20": "yes",
           "21": "no",
-          "22": "no",
+          "22": "yes",
           "23": "yes",
           "24": "yes"
         },
@@ -287,8 +287,8 @@
           "20": "no",
           "21": "yes",
           "22": "yes",
-          "23": "no",
-          "24": "no"
+          "23": "yes",
+          "24": "yes"
         },
         "GPV6.2": {
           "1": "yes",
@@ -313,12 +313,12 @@
           "20": "no",
           "21": "yes",
           "22": "yes",
-          "23": "no",
-          "24": "no"
+          "23": "yes",
+          "24": "yes"
         }
       }
     },
-    "update": "21.12.2026 19:51",
+    "update": "21.12.2026 20:59",
     "today": 1797804000
   },
   "preset": {
@@ -595,7 +595,7 @@
         "7": {}
       }
     },
-    "updateFact": "21.12.2026 19:51"
+    "updateFact": "21.12.2026 20:59"
   },
   "attention": null,
   "lastUpdateStatus": {
@@ -603,12 +603,12 @@
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-21T18:34:01.099Z",
-    "attempt": 1
+    "at": "2026-12-21T19:01:44.575Z",
+    "attempt": 2
   },
   "meta": {
     "schemaVersion": "1.0.0",
-    "contentHash": "2c677222bf4b7838b189fff8d99fac663ae96fbdec69f40dbc254d7564117955",
+    "contentHash": "94c9e27ad022a9d3425d39418a79027f6daf9cb590d77bc461aec4c0d1eef684",
     "attentionHash": null
   },
   "regionAffiliation": "Кіровоградська область"
