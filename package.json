@@ -31,5 +31,9 @@
   },
   "engines": {
     "node": ">=18"
+  },
+  "dependencies": {
+    "htmlparser2": "10.0.0",
+    "json5": "2.2.3"
   }
 }

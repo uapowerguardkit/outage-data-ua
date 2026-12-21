@@ -1,24 +1,11 @@
 #!/usr/bin/env node
-/**
- * Extracts `DisconSchedule.fact = {...}` and `DisconSchedule.preset = {...}` from an HTML file
- * and writes them verbatim to data/<region>.json with top-level `fact` and `preset` fields.
- *
- * Usage:
- *   node scripts/parse_fact.js --region <id> --in outputs/<region>.html --out data/<region>.json [--pretty]
- *
- * Notes:
- * - The script is defensive: it never overwrites the output with invalid/empty data.
- * - It attempts JSON.parse first; if that fails (JS literal), it falls back to a safe eval via Function().
- * - Output schema is defined by templates/json/data.json. Meta is minimal per requirements.
- */
+// node scripts/parse_fact.js --region <id> --in outputs/<region>.html --out data/<region>.json [--pretty]
 
-const fs = require('fs');
-const path = require('path');
-const crypto = require('crypto');
-const poltava = require('./lib/poltava');
-
-// Regions whose source does not embed DisconSchedule objects.
-const adapters = { poltava: { parseSnapshot: poltava.parseSnapshot, affiliation: 'Полтава та обл.' } };
+const fs = require('node:fs');
+const path = require('node:path');
+const { createHash } = require('node:crypto');
+const { getRegion } = require('./lib/regions');
+const schedule = require('./lib/schedule');
 
 function parseArgs(argv) {
   const args = {};
@@ -33,10 +20,6 @@ function parseArgs(argv) {
   return args;
 }
 
-function readFile(file) {
-  return fs.readFileSync(file, 'utf8');
-}
-
 function writeFileAtomic(file, content) {
   const dir = path.dirname(file);
   fs.mkdirSync(dir, { recursive: true });
@@ -45,89 +28,8 @@ function writeFileAtomic(file, content) {
   fs.renameSync(tmp, file);
 }
 
-function isoNow() {
-  return new Date().toISOString();
-}
-
 function sha256(data) {
-  return crypto.createHash('sha256').update(data).digest('hex');
-}
-
-function extractDisconObject(html, key) {
-  const marker = `DisconSchedule.${key} =`;
-  const idx = html.indexOf(marker);
-  if (idx === -1) {
-    return { error: `Marker \`DisconSchedule.${key} =\` not found` };
-  }
-  let i = idx + marker.length;
-  // Skip whitespace
-  while (i < html.length && /\s/.test(html[i])) i++;
-  const opener = html[i];
-  if (opener !== '{' && opener !== '[') {
-    return { error: `Expected '{' or '[' after \`DisconSchedule.${key} =\`` };
-  }
-  // Extract balanced braces/brackets, counting both types
-  let depthCurly = 0;
-  let depthSquare = 0;
-  let start = i;
-  for (; i < html.length; i++) {
-    const ch = html[i];
-    if (ch === '{') depthCurly++;
-    else if (ch === '}') depthCurly--;
-    else if (ch === '[') depthSquare++;
-    else if (ch === ']') depthSquare--;
-    if (depthCurly === 0 && depthSquare === 0) {
-      const jsonLike = html.slice(start, i + 1);
-      return { jsonLike, startIndex: start, endIndex: i + 1 };
-    }
-  }
-  return { error: `Unbalanced braces while extracting ${key} object` };
-}
-
-// Text of the «Шановні клієнти!» window (`.m-attention__text`) as plain text, one line per paragraph or line break.
-// Returns null when the page has no such block or it is empty.
-function extractAttention(html) {
-  const idx = html.indexOf('class="m-attention__text"');
-  if (idx === -1) return null;
-  const start = html.indexOf('>', idx) + 1;
-  // Find the matching </div>, counting nested divs
-  const divRe = /<\/?div\b[^>]*>/gi;
-  divRe.lastIndex = start;
-  let depth = 1;
-  let end = -1;
-  let m;
-  while ((m = divRe.exec(html))) {
-    depth += m[0][1] === '/' ? -1 : 1;
-    if (depth === 0) { end = m.index; break; }
-  }
-  if (end === -1) return null;
-  const text = html.slice(start, end)
-    .replace(/<br\s*\/?>|<\/p>/gi, '\n')
-    .replace(/<[^>]*>/g, '')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&amp;/g, '&')
-    .split('\n')
-    .map(line => line.replace(/\s+/g, ' ').trim())
-    .filter(Boolean)
-    .join('\n');
-  return text || null;
-}
-
-function tryParseObject(text) {
-  // First, try strict JSON
-  try {
-    return { value: JSON.parse(text), method: 'json' };
-  } catch (_) {}
-  // Fallback: attempt to evaluate as JS object literal safely.
-  try {
-    // Wrap in parentheses to form an expression
-    const val = Function('"use strict"; return (' + text + ');')();
-    return { value: val, method: 'eval' };
-  } catch (e) {
-    return { error: 'Failed to parse object: ' + e.message };
-  }
+  return createHash('sha256').update(data).digest('hex');
 }
 
 function loadExisting(file) {
@@ -138,52 +40,23 @@ function loadExisting(file) {
   }
 }
 
-function loadTemplateBase(regionId) {
-  let template = null;
-  try {
-    const tplPath = path.join(__dirname, '..', 'templates', 'json', 'data.json');
-    template = JSON.parse(fs.readFileSync(tplPath, 'utf8'));
-  } catch (_) {
-    // Fallback minimal template if _template.json is unavailable
-    template = {
-      regionId: regionId || null,
-      regionAffiliation: null,
-      lastUpdated: null,
-      fact: null,
-      preset: null,
-      lastUpdateStatus: { status: 'idle', ok: true, code: null, message: null, at: null, attempt: 0 },
-      meta: {
-        schemaVersion: '1.0.0',
-        contentHash: null
-      }
-    };
-  }
-  // Apply regionId if provided
-  template.regionId = regionId || template.regionId || null;
-  return template;
-}
+function isObject(x) { return x !== null && typeof x === 'object' && !Array.isArray(x); }
 
-function updateStatusOnError(existingObj, regionId, _upstream, code, message) {
-  const now = isoNow();
-  const base = existingObj || loadTemplateBase(regionId);
-  // preserve fact/preset and lastUpdated as-is; only update status/meta fields
-  const prevAttempt = (base.lastUpdateStatus && typeof base.lastUpdateStatus.attempt === 'number') ? base.lastUpdateStatus.attempt : 0;
-  base.lastUpdateStatus = {
-    status: 'error',
-    ok: false,
-    code: code,
-    message: message,
-    at: now,
-    attempt: prevAttempt + 1,
-  };
-  // meta remains minimal per new schema
-  if (base.meta && typeof base.meta === 'object') {
-    base.meta.schemaVersion = base.meta.schemaVersion || '1.0.0';
+// Validate once, at the plugin boundary. The midnight rollover can legitimately
+// leave an empty array where there is normally a map of dates to queues.
+function validateSchedule(parsed) {
+  const { fact, preset, attention, failedDays, hashInput } = parsed ?? {};
+  if (!isObject(fact) || !/^\d+$/.test(fact.today) ||
+      !(isObject(fact.data) || (Array.isArray(fact.data) && fact.data.length === 0))) {
+    throw new Error('Invalid factual schedule');
   }
-  return base;
+  if (preset !== null && !isObject(preset)) throw new Error('Invalid weekly schedule');
+  if (attention !== null && typeof attention !== 'string') throw new Error('Invalid attention text');
+  if (!Array.isArray(failedDays) || !failedDays.every(day => /^\d+$/.test(day))) {
+    throw new Error('Invalid failed schedule dates');
+  }
+  if (hashInput !== undefined && typeof hashInput !== 'string') throw new Error('Invalid schedule hash input');
 }
-
-function isObject(x) { return x && typeof x === 'object' && !Array.isArray(x); }
 
 function logFactSummary(regionId, fact) {
   const data = isObject(fact?.data) ? fact.data : {};
@@ -200,265 +73,86 @@ function logFactSummary(regionId, fact) {
   }
 }
 
-function pad2(n) { return String(n).padStart(2, '0'); }
-
-function tzOffsetMinutes(utcTs, timeZone) {
-  const dtf = new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    hour12: false,
-    year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', second: '2-digit'
-  });
-  const parts = dtf.formatToParts(new Date(utcTs));
-  const map = Object.fromEntries(parts.map(p => [p.type, p.value]));
-  const asUTC = Date.UTC(parseInt(map.year), parseInt(map.month) - 1, parseInt(map.day), parseInt(map.hour), parseInt(map.minute), parseInt(map.second));
-  // Difference between local wall clock expressed as UTC and the actual UTC instant gives offset
-  return (asUTC - utcTs) / 60000;
-}
-
-function zonedTimeToUtc(dateStr, timeStr, timeZone) {
-  const [Y, M, D] = dateStr.split('-').map(Number);
-  const [h, m] = timeStr.split(':').map(Number);
-  // Initial guess: UTC timestamp with same components
-  let ts = Date.UTC(Y, (M || 1) - 1, D || 1, h || 0, m || 0, 0);
-  // Compute offset for this instant, then adjust to get the UTC instant corresponding to the given local wall time
-  const off = tzOffsetMinutes(ts, timeZone);
-  ts = ts - off * 60000;
-  return new Date(ts);
-}
-
-function formatOffset(totalMinutes) {
-  const sign = totalMinutes >= 0 ? '+' : '-';
-  const a = Math.abs(totalMinutes);
-  const hh = pad2(Math.floor(a / 60));
-  const mm = pad2(a % 60);
-  return `${sign}${hh}:${mm}`;
-}
-
-function toKyivIso(dateStr, timeStr) {
-  const tz = 'Europe/Kyiv';
-  const utcDate = zonedTimeToUtc(dateStr, timeStr, tz);
-  const off = tzOffsetMinutes(utcDate.getTime(), tz);
-  const [Y, M, D] = [utcDate.getUTCFullYear(), pad2(utcDate.getUTCMonth() + 1), pad2(utcDate.getUTCDate())];
-  const [h, m, s] = [pad2(utcDate.getUTCHours()), pad2(utcDate.getUTCMinutes()), pad2(utcDate.getUTCSeconds())];
-  const offsetStr = formatOffset(off);
-  return `${Y}-${M}-${D}T${h}:${m}:${s}${offsetStr}`;
-}
-
-function extractGroupsWithIso(data) {
-  // Keep only keys that look like group identifiers (e.g., GPV1.1, GPV4.1)
-  const out = {};
-  if (!isObject(data)) return null;
-  const keys = Object.keys(data);
-  const groupKeyRe = /^[A-ZА-Я]{2,}\d+\.\d+$/i; // broad match
-  for (const k of keys) {
-    const v = data[k];
-    if (!groupKeyRe.test(k)) continue;
-    if (!Array.isArray(v)) { out[k] = v; continue; }
-    // Try to map entries with date/start/end into ISO tuples
-    const items = [];
-    for (const entry of v) {
-      if (isObject(entry)) {
-        const date = entry.date || entry.day || entry.d || null;
-        let start = entry.start || entry.from || entry.begin || entry.s || null;
-        let end = entry.end || entry.to || entry.finish || entry.e || null;
-        const timeRe = /^\d{1,2}:\d{2}$/;
-        if (date && start && end && timeRe.test(start) && timeRe.test(end)) {
-          // Normalize HH:mm
-          if (start.length === 4) start = '0' + start;
-          if (end.length === 4) end = '0' + end;
-          try {
-            const startISO = toKyivIso(String(date), String(start));
-            const endISO = toKyivIso(String(date), String(end));
-            items.push({ date: String(date), startLocal: startISO, endLocal: endISO });
-            continue;
-          } catch (_) {}
-        }
-      }
-      // Fallback: keep raw entry if we couldn't normalize
-      items.push(entry);
-    }
-    out[k] = items;
-  }
-  return Object.keys(out).length ? out : null;
-}
-
-function buildOutput(regionId, factObj, presetObj, attentionText) {
-  const now = isoNow();
+function status(existing, code, message = null) {
+  const previous = existing?.lastUpdateStatus?.attempt;
   return {
-    regionId,
-    lastUpdated: now,
-    fact: factObj,
-    preset: presetObj,
-    attention: attentionText ? { text: attentionText } : null,
-    lastUpdateStatus: {
-      status: 'parsed',
-      ok: true,
-      code: 200,
-      message: null,
-      at: now,
-      attempt: 1,
-    },
-    meta: {
-      schemaVersion: '1.0.0',
-      contentHash: null,
-      attentionHash: attentionText ? sha256(attentionText) : null,
-    },
+    status: code === 200 ? 'parsed' : 'error',
+    ok: code === 200,
+    code,
+    message,
+    at: new Date().toISOString(),
+    attempt: typeof previous === 'number' ? previous + 1 : 1,
   };
 }
 
-function updateMetaFromExisting(existing, now) {
-  if (!existing) return;
-  // Preserve fileCreated if present
-  if (existing.meta && existing.meta.fileCreated) return existing.meta.fileCreated;
-  return now;
-}
-
-function writeError(args, regionId, code, message) {
-  const existing = loadExisting(args.output);
-  // Don't introduce a region with an empty schedule on its first failed fetch.
-  if (!existing) return;
-  const errObj = updateStatusOnError(existing, regionId, null, code, message);
-  writeFileAtomic(args.output, args.pretty ? JSON.stringify(errObj, null, 2) : JSON.stringify(errObj));
-}
-
-// Snapshot written by the fetcher for a region with its own adapter (see `adapters`).
-function parseWithAdapter(adapter, args, regionId, html) {
-  let parsed;
-  try {
-    parsed = adapter.parseSnapshot(html);
-  } catch (e) {
-    console.error(`[WARN] ${e.message} in ${args.input}`);
-    writeError(args, regionId, 422, `${e.message} in ${args.input}`);
-    return;
-  }
-  const existing = loadExisting(args.output);
-  // A day that could not be read this time keeps its last successfully received schedule.
-  for (const day of parsed.failedDays) {
+function buildOutput(regionId, affiliation, existing, parsed) {
+  const { fact, preset, attention, failedDays, hashInput } = parsed;
+  for (const day of failedDays) {
     const previous = existing?.fact?.data?.[day];
-    if (previous) parsed.fact.data[day] = previous;
+    if (previous) fact.data[day] = previous;
   }
-  const outObj = buildOutput(regionId, parsed.fact, parsed.preset, parsed.attention);
-  outObj.regionAffiliation = (existing && typeof existing.regionAffiliation === 'string' && existing.regionAffiliation.trim())
-    || adapter.affiliation;
-  const prevAttempt = (existing && existing.lastUpdateStatus && typeof existing.lastUpdateStatus.attempt === 'number') ? existing.lastUpdateStatus.attempt : 0;
-  outObj.lastUpdateStatus.attempt = prevAttempt + 1;
-  outObj.meta.contentHash = sha256(JSON.stringify(parsed.fact) + '|' + JSON.stringify(parsed.preset));
-  const jsonText = args.pretty ? JSON.stringify(outObj, null, 2) : JSON.stringify(outObj);
-  writeFileAtomic(args.output, jsonText);
-  logFactSummary(regionId, parsed.fact);
-  console.log(`[OK] Parsed ${args.region} → ${args.output} (bytes=${jsonText.length})`);
+  const lastUpdateStatus = status(existing, 200);
+  const label = existing?.regionAffiliation;
+  return {
+    regionId,
+    lastUpdated: lastUpdateStatus.at,
+    fact,
+    preset,
+    attention: attention ? { text: attention } : null,
+    lastUpdateStatus,
+    meta: {
+      schemaVersion: '1.0.0',
+      contentHash: sha256(hashInput ?? (JSON.stringify(fact) + '|' + JSON.stringify(preset))),
+      attentionHash: attention ? sha256(attention) : null,
+    },
+    regionAffiliation: (typeof label === 'string' && label.trim()) || affiliation || null,
+  };
 }
 
-function main() {
+function parseFile({ region, input, output, pretty }) {
+  const existing = loadExisting(output);
+  function save(value) {
+    const text = JSON.stringify(value, null, pretty ? 2 : undefined);
+    writeFileAtomic(output, text);
+    return text.length;
+  }
+
+  function fail(code, message, skipInitial = false) {
+    console.warn(`[WARN] ${message}`);
+    if (!existing && skipInitial) return;
+    const base = existing || { ...require('../templates/json/data.json'), regionId: region };
+    base.lastUpdateStatus = status(existing, code, message);
+    if (isObject(base.meta)) base.meta.schemaVersion ||= '1.0.0';
+    save(base);
+  }
+
+  try {
+    if (!fs.existsSync(input)) return fail(404, `Input not found: ${input}`);
+    const plugin = getRegion(region);
+    const html = fs.readFileSync(input, 'utf8');
+    let parsed;
+    try {
+      parsed = plugin.parse(html, schedule);
+      validateSchedule(parsed);
+    } catch (error) {
+      return fail(422, `${error.message} in ${input}`, plugin.skipInitialError);
+    }
+    const result = buildOutput(region, plugin.affiliation, existing, parsed);
+    const bytes = save(result);
+    logFactSummary(region, result.fact);
+    console.log(`[OK] Parsed ${region} → ${output} (bytes=${bytes})`);
+  } catch (error) {
+    fail(500, `parse_fact crashed: ${error.message}`);
+  }
+}
+
+if (require.main === module) {
   const args = parseArgs(process.argv);
   if (!args.region || !args.input || !args.output) {
     console.error('[ERROR] Usage: --region <id> --in <input.html> --out <output.json> [--upstream <url>] [--pretty]');
     process.exit(2);
   }
-
-  const regionId = args.region;
-
-  if (!fs.existsSync(args.input)) {
-    console.error(`[WARN] Input not found: ${args.input}`);
-    const existing = loadExisting(args.output);
-    const errObj = updateStatusOnError(existing, regionId, null, 404, `Input not found: ${args.input}`);
-    const jsonText = args.pretty ? JSON.stringify(errObj, null, 2) : JSON.stringify(errObj);
-    writeFileAtomic(args.output, jsonText);
-    process.exit(0); // skip gracefully
-  }
-
-  const html = readFile(args.input);
-  if (Object.hasOwn(adapters, regionId)) {
-    parseWithAdapter(adapters[regionId], args, regionId, html);
-    return;
-  }
-  const factExt = extractDisconObject(html, 'fact');
-  if (factExt.error) {
-    console.error('[WARN] ' + factExt.error + ` in ${args.input}`);
-    const existing = loadExisting(args.output);
-    const errObj = updateStatusOnError(existing, regionId, null, 422, factExt.error + ` in ${args.input}`);
-    const jsonText = args.pretty ? JSON.stringify(errObj, null, 2) : JSON.stringify(errObj);
-    writeFileAtomic(args.output, jsonText);
-    process.exit(0);
-  }
-
-  const presetExt = extractDisconObject(html, 'preset');
-  // preset is optional; if missing, we'll leave it null.
-
-  const factParsed = tryParseObject(factExt.jsonLike);
-  if (factParsed.error) {
-    console.error('[WARN] ' + factParsed.error + ` in ${args.input}`);
-    const existing = loadExisting(args.output);
-    const errObj = updateStatusOnError(existing, regionId, null, 422, factParsed.error + ` in ${args.input}`);
-    const jsonText = args.pretty ? JSON.stringify(errObj, null, 2) : JSON.stringify(errObj);
-    writeFileAtomic(args.output, jsonText);
-    process.exit(0);
-  }
-
-  let presetParsed = null;
-  if (!presetExt.error) {
-    const pp = tryParseObject(presetExt.jsonLike);
-    if (pp.error) {
-      console.error('[WARN] ' + pp.error + ` (preset) in ${args.input}`);
-      // If preset failed to parse, proceed with null but record error status
-      presetParsed = null;
-    } else {
-      presetParsed = pp.value;
-    }
-  }
-
-  const now = isoNow();
-
-  let outObj = buildOutput(regionId, factParsed.value, presetParsed, extractAttention(html));
-
-  // Merge with existing to increment attempts
-  const existing = loadExisting(args.output);
-  // Preserve regionAffiliation if it exists in the current file
-  if (existing && typeof existing.regionAffiliation === 'string' && existing.regionAffiliation.trim()) {
-    outObj.regionAffiliation = existing.regionAffiliation.trim();
-  } else if (!('regionAffiliation' in outObj)) {
-    // Ensure field exists (even if null) to avoid stripping it from schema
-    outObj.regionAffiliation = null;
-  }
-  const prevAttempt = (existing && existing.lastUpdateStatus && typeof existing.lastUpdateStatus.attempt === 'number') ? existing.lastUpdateStatus.attempt : 0;
-  outObj.lastUpdateStatus = {
-    status: 'parsed',
-    ok: true,
-    code: 200,
-    message: null,
-    at: now,
-    attempt: prevAttempt + 1,
-  };
-
-  // Compute content hash based on the extracted JSON text of fact + preset (if any)
-  const hashInput = factExt.jsonLike + '|' + (presetExt.error ? '' : presetExt.jsonLike);
-  const hash = sha256(hashInput);
-  outObj.meta.contentHash = hash;
-
-  const jsonText = args.pretty ? JSON.stringify(outObj, null, 2) : JSON.stringify(outObj);
-  writeFileAtomic(args.output, jsonText);
-  logFactSummary(regionId, factParsed.value);
-  console.log(`[OK] Parsed ${args.region} → ${args.output} (factMethod=${factParsed.method}${presetParsed ? `, presetMethod=${presetExt.error ? 'n/a' : (tryParseObject.name && 'parsed')}` : ''}, bytes=${jsonText.length})`);
+  parseFile(args);
 }
 
-if (require.main === module) {
-  try {
-    main();
-  } catch (e) {
-    console.error('[WARN] parse_fact crashed: ' + e.message);
-    // On crash, also update status in output file if possible
-    try {
-      const args = parseArgs(process.argv);
-      const regionId = args.region;
-      const upstream = args.upstream || null;
-      const existing = args.output ? loadExisting(args.output) : null;
-      const errObj = updateStatusOnError(existing, regionId, upstream, 500, 'parse_fact crashed: ' + e.message);
-      if (args.output) {
-        const jsonText = args.pretty ? JSON.stringify(errObj, null, 2) : JSON.stringify(errObj);
-        writeFileAtomic(args.output, jsonText);
-      }
-    } catch (_) {}
-    process.exit(0);
-  }
-}
+module.exports = { parseFile };

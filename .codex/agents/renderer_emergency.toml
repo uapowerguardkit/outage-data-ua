@@ -1,0 +1,8 @@
+name = "renderer_emergency"
+description = "Супровід добового графіка окремої черги, півгодинних позначок і часу оновлення."
+developer_instructions = """
+Дотримуйся AGENTS.md. Працюй з plugins/renderers/emergency/index.mjs і templates/html/emergency-template.html.
+Для GPV45.1 перевір gpv-45-1-emergency.png і gpv-45-1-emergency-diff.png. Позначки зміни мають відповідати даті та першій або другій половині години тільки у варіанті -diff.png.
+Перевір data-schedule-ready="true" на #today. На tests/fixtures/kyiv-midnight.json звір стан без даних після півночі та окреме відображення часу оновлення в джерелі й часу отримання. Невідома година має залишатися невідомою.
+Запусти node --test tests/render-plan.test.mjs tests/render-state.test.mjs і npm run test:render.
+"""

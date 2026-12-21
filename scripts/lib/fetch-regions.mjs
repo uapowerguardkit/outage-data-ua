@@ -1,0 +1,87 @@
+import { setTimeout as sleep } from 'node:timers/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import regions from './regions.js';
+import { secretKeys } from './region-config.mjs';
+
+async function launchBrowser() {
+  const { chromium } = await import('playwright');
+  return chromium.launch({ headless: true });
+}
+
+async function fetchSnapshot(plugin, options, attempts, backoffMs) {
+  let html = '';
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    try {
+      const result = await plugin.fetch(options);
+      if (typeof result.html !== 'string') throw new TypeError('Invalid snapshot');
+      html = result.html;
+      if (result.ok && html) return html;
+      console.warn(`[WARN] ${plugin.id} (${attempt}/${attempts}): ${result.reason || 'Empty snapshot'}`);
+    } catch (error) {
+      // Browser exceptions can include the full source URL.
+      console.warn(`[WARN] ${plugin.id} (${attempt}/${attempts}): ${error.name}`);
+    }
+    if (attempt < attempts) await sleep(backoffMs * attempt + Math.floor(Math.random() * 400));
+  }
+  // Keep the last response for diagnosis and let the parser record the failure.
+  return html || '<!-- empty -->';
+}
+
+export async function fetchRegions({
+  sources, onlyRegion, env = process.env, outputDir = 'outputs', launch = launchBrowser,
+}) {
+  const proxies = new Map();
+  // Clear inherited source and proxy variables before the first browser launch.
+  for (const id of new Set([...regions.plugins.map(plugin => plugin.id), ...Object.keys(sources)])) {
+    const { sourceKey, proxyKey } = secretKeys(id);
+    if (regions.getRegion(id).usesProxy) {
+      proxies.set(id, (onlyRegion === id && env.REGION_PROXY_URL) || env[proxyKey]);
+    }
+    delete env[sourceKey];
+    delete env[proxyKey];
+  }
+  delete env.REGION_SOURCES_JSON;
+  delete env.REGION_SOURCE;
+  delete env.REGION_PROXY_URL;
+  const retries = Number(env.MAX_FETCH_RETRY || 3);
+  const minBytes = Number(env.MIN_HTML_BYTES || 1500);
+  const backoffMs = Number(env.FETCH_BACKOFF_MS || 2000);
+  const selected = onlyRegion ? [onlyRegion] : Object.keys(sources);
+  const plugins = selected.map(regions.getRegion);
+  await mkdir(outputDir, { recursive: true });
+
+  async function run(plugin, context) {
+    const region = plugin.id;
+    if (!Object.hasOwn(sources, region) || !sources[region]) {
+      console.warn(`[WARN] No URL configured for region '${region}' — skipping`);
+      return;
+    }
+    const options = { region, url: sources[region], context, minBytes, proxyUrl: proxies.get(region) };
+    const attempts = (!onlyRegion || env.FETCH_BATCH === '1') && plugin.singleAttemptInBatch ? 1 : retries;
+    const html = await fetchSnapshot(plugin, options, attempts, backoffMs);
+    const file = path.join(outputDir, region + '.html');
+    await writeFile(file, html);
+    console.log(`[INFO] Saved ${file} (${Buffer.byteLength(html)} bytes)`);
+  }
+
+  async function runBrowserQueue() {
+    const queue = plugins.filter(plugin => plugin.browser && Object.hasOwn(sources, plugin.id));
+    if (!queue.length) return;
+    const browser = await launch();
+    try {
+      const context = await browser.newContext({
+        userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36',
+        locale: 'uk-UA',
+        timezoneId: 'Europe/Kyiv',
+      });
+      for (const plugin of queue) await run(plugin, context);
+    } finally {
+      await browser.close();
+    }
+  }
+
+  // HTTP plugins can work during browser startup. Browser pages run sequentially in one context.
+  const independent = plugins.filter(plugin => !plugin.browser).map(plugin => run(plugin));
+  await Promise.all([runBrowserQueue(), ...independent]);
+}

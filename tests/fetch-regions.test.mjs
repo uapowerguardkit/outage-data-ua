@@ -1,0 +1,99 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { fetchRegions } from '../scripts/lib/fetch-regions.mjs';
+import { getRegion } from '../scripts/lib/regions.js';
+
+async function workspace(t) {
+  const dir = await mkdtemp(path.join(tmpdir(), 'outage-regions-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+const sources = { kyiv: 'https://example.invalid/kyiv', poltava: 'https://example.invalid/poltava' };
+
+test('mixed batch isolates the proxy, saves failed snapshots once and closes Chromium', async t => {
+  const outputDir = await workspace(t);
+  const env = { POLTAVA_PROXY_URL: 'private-proxy', MAX_FETCH_RETRY: '2' };
+  const context = {};
+  const close = t.mock.fn();
+  const launch = async () => {
+    assert.ok(!Object.hasOwn(env, 'POLTAVA_PROXY_URL'));
+    return { newContext: async () => context, close };
+  };
+  const direct = t.mock.method(getRegion('poltava'), 'fetch', async () => ({ ok: false, html: 'diagnostic' }));
+  const browser = t.mock.method(getRegion('kyiv'), 'fetch', async () => ({ ok: true, html: 'schedule' }));
+  await fetchRegions({ sources, outputDir, env, launch });
+  assert.equal(direct.mock.callCount(), 1);
+  assert.equal(direct.mock.calls[0].arguments[0].proxyUrl, 'private-proxy');
+  assert.equal(direct.mock.calls[0].arguments[0].context, undefined);
+  assert.equal(browser.mock.calls[0].arguments[0].proxyUrl, undefined);
+  assert.equal(browser.mock.calls[0].arguments[0].context, context);
+  assert.equal(close.mock.callCount(), 1);
+  assert.equal(await readFile(path.join(outputDir, 'poltava.html'), 'utf8'), 'diagnostic');
+  assert.equal(await readFile(path.join(outputDir, 'kyiv.html'), 'utf8'), 'schedule');
+});
+
+test('single HTTP region retries without a browser and keeps source URLs out of warnings', async t => {
+  const outputDir = await workspace(t);
+  const env = { MAX_FETCH_RETRY: '3', FETCH_BACKOFF_MS: '0' };
+  const launch = t.mock.fn();
+  const warn = t.mock.method(console, 'warn', () => {});
+  t.mock.method(Math, 'random', () => 0);
+  let attempts = 0;
+  t.mock.method(getRegion('poltava'), 'fetch', async ({ url }) => {
+    if (++attempts === 1) throw new Error(url);
+    return { ok: attempts === 3, html: 'response-' + attempts };
+  });
+  await fetchRegions({ sources, outputDir, env, launch, onlyRegion: 'poltava' });
+  assert.equal(launch.mock.callCount(), 0);
+  assert.equal(attempts, 3);
+  assert.doesNotMatch(JSON.stringify(warn.mock.calls), /example\.invalid/);
+  assert.deepEqual(await readdir(outputDir), ['poltava.html']);
+  assert.equal(await readFile(path.join(outputDir, 'poltava.html'), 'utf8'), 'response-3');
+});
+
+test('browser closes even if context setup fails', async t => {
+  const outputDir = await workspace(t);
+  const close = t.mock.fn();
+  const launch = async () => ({ close, async newContext() { throw new Error('setup failed'); } });
+  await assert.rejects(fetchRegions({ sources, outputDir, launch, env: {}, onlyRegion: 'kyiv' }), /setup failed/);
+  assert.equal(close.mock.callCount(), 1);
+});
+
+test('batch CLI filters regions, records parser errors and processes valid neighbours', async t => {
+  const cwd = await workspace(t);
+  const script = fileURLToPath(new URL('../scripts/batch_parse.mjs', import.meta.url));
+  const run = REGION => {
+    const result = spawnSync(process.execPath, [script], { cwd, env: { ...process.env, REGION }, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+  };
+  const fact = { today: 1797804000, data: { 1797804000: { 'GPV1.1': { 1: 'no' } } } };
+  await mkdir(path.join(cwd, 'outputs'));
+  await writeFile(path.join(cwd, 'outputs/kyiv.html'), 'incomplete');
+  await writeFile(path.join(cwd, 'outputs/odesa.html'), `DisconSchedule.fact = ${JSON.stringify(fact)};`);
+  await writeFile(path.join(cwd, 'outputs/ignored.txt'), 'ignored');
+  run('kyiv');
+  assert.deepEqual(await readdir(path.join(cwd, 'data')), ['kyiv.json']);
+  run('');
+  const read = async id => JSON.parse(await readFile(path.join(cwd, 'data', id + '.json'), 'utf8'));
+  const { lastUpdateStatus } = await read('kyiv');
+  assert.equal(lastUpdateStatus.code, 422);
+  assert.equal(lastUpdateStatus.attempt, 2);
+  assert.deepEqual((await read('odesa')).fact, fact);
+  assert.deepEqual((await readdir(path.join(cwd, 'data'))).sort(), ['kyiv.json', 'odesa.json']);
+});
+
+test('a matrix shard keeps the batch retry policy and passes only its regional proxy', async t => {
+  const outputDir = await workspace(t);
+  const env = { REGION_PROXY_URL: 'proxy', REGION_SOURCE: 'url', FETCH_BATCH: '1' };
+  const plugin = t.mock.method(getRegion('poltava'), 'fetch', async () => ({ ok: false, html: 'snapshot' }));
+  await fetchRegions({ sources, onlyRegion: 'poltava', outputDir, env });
+  assert.equal(plugin.mock.callCount(), 1);
+  assert.equal(plugin.mock.calls[0].arguments[0].proxyUrl, 'proxy');
+  assert.deepEqual(env, { FETCH_BATCH: '1' });
+});

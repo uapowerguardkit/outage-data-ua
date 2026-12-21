@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       region:
-        description: 'Optional: process only this region id (must match a key in REGION_SOURCES_JSON)'
+        description: 'Optional: process only this registered region ID'
         required: false
         type: string
       force_render:
@@ -21,18 +21,12 @@ on:
         default: false
 
 jobs:
-  # Job 1: Fetch and parse HTML for all regions
-  fetch-and-parse:
-    name: Fetch and parse HTML
-    # Playwright 1.56.1 cannot install Chromium dependencies on Ubuntu 26.04.
+  discover:
+    name: Select registered regions
     runs-on: ubuntu-24.04
     outputs:
-      regions: ${{ steps.plan-render.outputs.regions }}
       base_sha: ${{ steps.base.outputs.sha }}
-      has_changes: ${{ steps.check-changes.outputs.has_changes }}
-    env:
-      REGION_SOURCES_JSON: ${{ secrets.REGION_SOURCES_JSON }}
-      REGION: ${{ github.event.inputs.region }}
+      matrix: ${{ steps.regions.outputs.matrix }}
     steps:
       - name: Checkout last published snapshot
         uses: actions/checkout@v4
@@ -57,11 +51,106 @@ jobs:
           node-version: '20'
           cache: 'npm'
 
-      - name: Cache node_modules
+      - name: Build fetch matrix from registered plugins
+        id: regions
+        env:
+          REGION: ${{ inputs.region }}
+          REGION_SOURCES_JSON: ${{ secrets.REGION_SOURCES_JSON }}
+        run: |
+          matrix=$(node scripts/list_regions.mjs --matrix)
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  fetch:
+    name: Fetch ${{ matrix.region }}
+    needs: discover
+    if: needs.discover.outputs.matrix != '[]'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.discover.outputs.matrix) }}
+    steps:
+      # Pass only a boolean to setup. The source and proxy belong to the fetch step.
+      - name: Check whether this region has a source
+        id: source
+        env:
+          CONFIGURED: ${{ (secrets[matrix.sourceKey] || matrix.hasLegacy) && 'true' || 'false' }}
+        run: echo "configured=$CONFIGURED" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout fetch plugins
+        if: steps.source.outputs.configured == 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.discover.outputs.base_sha }}
+          fetch-depth: 1
+          sparse-checkout: |
+            scripts
+            plugins
+
+      - name: Setup Node.js
+        if: steps.source.outputs.configured == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        if: steps.source.outputs.configured == 'true'
+        run: npm ci
+
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        if: steps.source.outputs.configured == 'true' && matrix.browser
         uses: actions/cache@v4
         with:
-          path: node_modules
-          key: ${{ runner.os }}-node-modules-${{ hashFiles('package-lock.json') }}
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-ms-playwright-${{ hashFiles('**/package-lock.json') }}
+
+      - name: Ensure Playwright Chromium is installed
+        if: steps.source.outputs.configured == 'true' && matrix.browser && steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx --yes playwright install --with-deps chromium
+
+      - name: Fetch regional snapshot
+        if: steps.source.outputs.configured == 'true'
+        env:
+          REGION: ${{ matrix.region }}
+          REGION_SOURCE: ${{ secrets[matrix.sourceKey] }}
+          # Preserve masking of the legacy secret as a whole during migration.
+          REGION_SOURCES_JSON: ${{ matrix.hasLegacy && !secrets[matrix.sourceKey] && secrets.REGION_SOURCES_JSON || '' }}
+          REGION_PROXY_URL: ${{ matrix.usesProxy && secrets[matrix.proxyKey] || '' }}
+          FETCH_BATCH: ${{ inputs.region == '' && '1' || '0' }}
+        run: node scripts/fetch_regions_playwright.mjs
+
+      - name: Keep any completed snapshot
+        if: "!cancelled() && steps.source.outputs.configured == 'true'"
+        uses: actions/upload-artifact@v4
+        with:
+          name: fetch-snapshots-${{ matrix.region }}
+          path: outputs/${{ matrix.region }}.html
+          retention-days: 1
+          if-no-files-found: ignore
+
+  fetch-and-parse:
+    name: Parse available snapshots
+    needs: [discover, fetch]
+    # A failed fetch leaves the other regions' artifacts available for publication.
+    if: "!cancelled() && needs.discover.result == 'success'"
+    runs-on: ubuntu-24.04
+    outputs:
+      regions: ${{ steps.plan-render.outputs.regions }}
+      has_changes: ${{ steps.check-changes.outputs.has_changes }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.discover.outputs.base_sha }}
+          fetch-depth: 1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
 
       - name: Install dependencies
         run: npm ci
@@ -69,62 +158,17 @@ jobs:
       - name: Test schedule parsing and date handling
         run: npm test
 
-      - name: Cache Playwright browsers
-        id: playwright-cache
-        uses: actions/cache@v4
+      - name: Download regional snapshots
+        uses: actions/download-artifact@v4
         with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-ms-playwright-${{ hashFiles('**/package-lock.json') }}
+          pattern: fetch-snapshots-*
+          path: outputs/
+          merge-multiple: true
 
-      - name: Ensure Playwright Chromium is installed
-        if: steps.playwright-cache.outputs.cache-hit != 'true'
-        run: npx --yes playwright install --with-deps chromium
-
-      - name: Fetch HTML for each region (with Playwright fallback)
-        env:
-          POLTAVA_PROXY_URL: ${{ secrets.POLTAVA_PROXY_URL }}
-        shell: bash
+      - name: Parse available snapshots and retain previous schedules
         run: |
-          set -euo pipefail
-          echo "Started at $(date -u +"%Y-%m-%dT%H:%M:%SZ") (UTC)"
-
-          # Basic validation
-          if [ -z "${REGION_SOURCES_JSON:-}" ]; then
-            echo "REGION_SOURCES_JSON is empty or not set. Ensure repository secret is configured." >&2
-            exit 0
-          fi
-
-          mkdir -p outputs
-
-          # If REGION is set — pass it to the script; otherwise fetch all
-          if [ -n "${REGION:-}" ]; then
-            echo "[INFO] Running Playwright fetcher for region='$REGION'"
-            node scripts/fetch_regions_playwright.mjs "$REGION" || true
-          else
-            echo "[INFO] Running Playwright fetcher for all regions"
-            node scripts/fetch_regions_playwright.mjs || true
-          fi
-
-          # Always exit 0 to not fail the pipeline on partial fetch issues
-          exit 0
-
-      - name: Parse DisconSchedule.fact into JSON per region (skip failures)
-        shell: bash
-        run: |
-          set -euo pipefail
-          # Snapshot the published files before the parser replaces the regional JSON.
           cp -R data "$RUNNER_TEMP/published-schedules"
-          echo "[INFO] Parsing outputs/*.html into data/*.json via Node batch parser"
           node scripts/batch_parse.mjs
-
-      - name: Upload fetched HTML snapshots
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: fetch-snapshots
-          path: outputs/*.html
-          retention-days: 7
-          if-no-files-found: ignore
 
       - name: Check for data changes
         id: check-changes
@@ -132,7 +176,7 @@ jobs:
         run: |
           set -euo pipefail
           changed_files=$(git status --porcelain --untracked-files=all -- data/ | grep '\.json$' | cut -c4- || true)
-          
+
           if [ -z "$changed_files" ]; then
             echo "[INFO] No data changes detected."
             echo "has_changes=false" >> $GITHUB_OUTPUT
@@ -144,6 +188,7 @@ jobs:
       - name: Plan regional image renders
         id: plan-render
         env:
+          PLAN_FROM_SNAPSHOTS: '1'
           FORCE_RENDER: ${{ inputs.force_render }}
         run: PUBLISHED_DATA_DIR="$RUNNER_TEMP/published-schedules" node scripts/plan_render.mjs
 
@@ -155,13 +200,16 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
-  # Job 2: Render only regions that have new visual inputs or missing outputs.
+  # Render only regions that have new visual inputs or missing outputs.
   render-images:
     name: Render ${{ matrix.region }}
     # Playwright 1.56.1 cannot install Chromium dependencies on Ubuntu 26.04.
     runs-on: ubuntu-24.04
-    needs: fetch-and-parse
-    if: needs.fetch-and-parse.outputs.regions != '[]'
+    needs: [discover, fetch-and-parse]
+    if: >-
+      !cancelled() &&
+      needs.fetch-and-parse.result == 'success' &&
+      needs.fetch-and-parse.outputs.regions != '[]'
     strategy:
       fail-fast: false
       matrix:
@@ -173,7 +221,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: ${{ needs.fetch-and-parse.outputs.base_sha }}
+          ref: ${{ needs.discover.outputs.base_sha }}
           fetch-depth: 1
 
       - name: Setup Node.js
@@ -181,12 +229,6 @@ jobs:
         with:
           node-version: '20'
           cache: 'npm'
-
-      - name: Cache node_modules
-        uses: actions/cache@v4
-        with:
-          path: node_modules
-          key: ${{ runner.os }}-node-modules-${{ hashFiles('package-lock.json') }}
 
       - name: Install dependencies
         run: npm ci
@@ -231,11 +273,11 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
-  # Job 3: Publish the full JSON snapshot and all successful renders in one commit.
+  # Publish the full JSON snapshot and all successful renders in one commit.
   commit-all:
     name: Commit all changes
     runs-on: ubuntu-latest
-    needs: [fetch-and-parse, render-images]
+    needs: [discover, fetch-and-parse, render-images]
     if: >-
       !cancelled() &&
       github.ref_name == 'main' &&
@@ -248,7 +290,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: ${{ needs.fetch-and-parse.outputs.base_sha }}
+          ref: ${{ needs.discover.outputs.base_sha }}
           fetch-depth: 1
 
       - name: Download JSON data artifact

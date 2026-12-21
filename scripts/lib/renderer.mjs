@@ -2,9 +2,6 @@ import http from 'node:http';
 import { copyFile, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import url from 'node:url';
-import { readJsonIfPresent, scheduleDates, scheduleDiffPath } from './schedule-diff.mjs';
-
-const dailyTemplates = new Set(['full-template.html', 'emergency-template.html', 'groups-template.html']);
 
 export async function ensureExists(p) {
     try { await stat(p); } catch (e) { return false; }
@@ -66,8 +63,10 @@ export async function renderPage({
     htmlPath,
     jsonPath,
     outPath,
-    diffOutPath,
-    highlightChanges = false,
+    variants = [],
+    prepare,
+    readySelectors = ['#matrix', '#today', '.summary-card'],
+    containerSelector = '.container',
     gpvKey,
     dayArg,
     theme,
@@ -89,49 +88,64 @@ export async function renderPage({
             throw new Error(`Failed to parse JSON: ${e?.message || e}`);
         }
 
-        const scheduleDiff = (highlightChanges || diffOutPath) && dailyTemplates.has(path.basename(htmlPath))
-            ? await readJsonIfPresent(scheduleDiffPath(path.dirname(jsonPath), path.basename(jsonPath, '.json')))
-            : null;
-        await page.addInitScript(({ data, gpv, scheduleDiff }) => {
+        await page.addInitScript(({ data, gpv }) => {
             window.__SCHEDULE__ = data;
             if (gpv) window.__GPV_KEY__ = gpv;
-            if (scheduleDiff && new URLSearchParams(location.search).get('diff') === '1') {
-                window.__SCHEDULE_DIFF__ = scheduleDiff;
-            }
-        }, { data: scheduleData, gpv: gpvKey, scheduleDiff });
+        }, { data: scheduleData, gpv: gpvKey });
 
         const relHtml = path.relative(projectRoot, htmlPath).split(path.sep).join('/');
-        const urlToOpen = `${baseURL}/${relHtml}?theme=${theme}${dayArg ? `&day=${dayArg}` : ''}`;
+        const source = new URL(relHtml, baseURL);
+        source.searchParams.set('theme', theme);
+        if (dayArg) source.searchParams.set('day', dayArg);
+        const input = { jsonPath, data: scheduleData, gpvKey, dayArg };
 
-        async function capture(output, showChanges) {
-            await page.goto(urlToOpen + (showChanges ? '&diff=1' : ''), {
-                waitUntil: 'networkidle', timeout: Math.max(timeoutMs, 10000),
+        async function capture(output, layer) {
+            // Each variant gets a fresh document. Init scripts are scoped to its URL.
+            const target = new URL(source);
+            if (layer) {
+                for (const [key, value] of Object.entries(layer.query || {})) target.searchParams.set(key, value);
+                target.searchParams.set('variant', path.basename(output));
+                await page.addInitScript(({ href, globals }) => {
+                    if (location.href === href) Object.assign(window, globals);
+                }, { href: target.href, globals: layer.globals });
+                if (layer.script) {
+                    const script = await readFile(layer.script, 'utf8');
+                    await page.addInitScript({ content: `if (location.href === ${JSON.stringify(target.href)}) { ${script}\n }` });
+                }
+            }
+            await page.goto(target.href, {
+                waitUntil: 'load', timeout: Math.max(timeoutMs, 10000),
             });
-            const targets = await page.evaluate(() =>
-                ['#matrix', '#today', '.summary-card'].filter(selector => document.querySelector(selector))
+            if (layer?.style) await page.addStyleTag({ path: layer.style });
+            const targets = await page.evaluate(selectors =>
+                selectors.filter(selector => document.querySelector(selector)), readySelectors
             );
             if (targets.length === 0) {
-                throw new Error('Template did not render #matrix nor #today nor summary-card');
+                throw new Error(`Template has no readiness target matching ${readySelectors.join(', ')}`);
             }
             // A completed empty state is valid; static markup or blank cells alone are not readiness.
             await page.waitForFunction(selectors => selectors.every(selector =>
                 document.querySelector(selector)?.dataset.scheduleReady === 'true'
             ), targets, { timeout: timeoutMs });
 
-            const container = page.locator('.container');
+            // Templates signal readiness explicitly. Wait for late icons and fonts
+            // without adding a network-idle delay to each local screenshot.
+            await page.evaluate(async () => {
+                await Promise.all([document.fonts.ready, ...Array.from(document.images, image => image.decode())]);
+            });
+            const container = page.locator(containerSelector);
             const bbox = await container.boundingBox();
-            if (!bbox) throw new Error('Failed to measure .container bounding box');
+            if (!bbox) throw new Error(`Failed to measure ${containerSelector} bounding box`);
             await container.screenshot({ path: output, type: 'png' });
             return { width: Math.round(bbox.width), height: Math.round(bbox.height) };
         }
 
-        const size = await capture(outPath, highlightChanges);
-        if (diffOutPath) {
-            const [today, tomorrow] = scheduleDates(scheduleData.fact);
-            const dates = gpvKey ? [today, tomorrow] : [dayArg === 'tomorrow' ? tomorrow : today];
-            const hasChanges = dates.some(date => gpvKey ? scheduleDiff?.[date]?.[gpvKey] : scheduleDiff?.[date]);
-            if (hasChanges) await capture(diffOutPath, true);
-            else await copyFile(outPath, diffOutPath);
+        const size = await capture(outPath, prepare && await prepare(input));
+        for (const variant of variants) {
+            const output = path.join(path.dirname(outPath), variant.file);
+            const layer = await variant.prepare(input);
+            if (layer) await capture(output, layer);
+            else await copyFile(outPath, output);
         }
         return size;
     } finally {

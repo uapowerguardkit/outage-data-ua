@@ -152,3 +152,25 @@ test('a diff from the published JSON survives a failed render and is required on
   run();
   assert.equal(await readFile(output, 'utf8'), 'regions=[]\n');
 });
+
+test('CI plans only downloaded snapshots, without requiring any source credentials', async t => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'outage-snapshots-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const output = path.join(dir, 'plan');
+  const plan = async () => {
+    await writeFile(output, '');
+    execFileSync(process.execPath, [planner], {
+      cwd: dir, env: { GITHUB_OUTPUT: output, PLAN_FROM_SNAPSHOTS: '1', FORCE_RENDER: 'true' },
+    });
+    return JSON.parse((await readFile(output, 'utf8')).trim().slice('regions='.length));
+  };
+  await mkdir(path.join(dir, 'data'));
+  for (const regionId of ['kyiv', 'kyiv-region']) {
+    const json = { ...fixture, regionId, meta: { contentHash: 'current' } };
+    await writeFile(path.join(dir, 'data', regionId + '.json'), JSON.stringify(json));
+  }
+  assert.deepEqual(await plan(), []);
+  await mkdir(path.join(dir, 'outputs'));
+  await writeFile(path.join(dir, 'outputs', 'kyiv-region.html'), 'snapshot');
+  assert.deepEqual(await plan(), ['kyiv-region']);
+});

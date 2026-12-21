@@ -46,14 +46,6 @@
   }
 
   const validFactStates = new Set(['yes', 'no', 'maybe', 'first', 'second', 'mfirst', 'msecond']);
-  const diffDate = new Intl.DateTimeFormat('sv-SE', {
-    timeZone: 'Europe/Kyiv', year: 'numeric', month: '2-digit', day: '2-digit',
-  });
-  const diffLabels = {
-    added: { symbol: '+', text: 'Додано відключення' },
-    removed: { symbol: '−', text: 'Відключення скасовано' },
-  };
-
   function factTodayEpoch(fact) {
     if (fact?.today == null || fact.today === '') return null;
     const epoch = Number(fact.today);
@@ -113,30 +105,7 @@
     tr.appendChild(cell);
   }
 
-  function changesForDay(epoch) {
-    if (epoch == null || !window.__SCHEDULE_DIFF__) return undefined;
-    return window.__SCHEDULE_DIFF__[diffDate.format(new Date(epoch * 1000))];
-  }
-
-  function appendScheduleChanges(cell, changes, start) {
-    const first = changes[start];
-    const second = changes[start + 30];
-    const halves = first && first === second ? [['whole', first]] : [['first', first], ['second', second]];
-    for (const [half, change] of halves) {
-      if (!change) continue;
-      const mark = document.createElement('span');
-      mark.className = `schedule-change change-${change}`;
-      mark.dataset.half = half;
-      mark.textContent = diffLabels[change].symbol;
-      mark.setAttribute('aria-hidden', 'true');
-      cell.appendChild(mark);
-      const time = half === 'first' ? ' (перші 30 хв)' : half === 'second' ? ' (другі 30 хв)' : '';
-      cell.title += ` · ${diffLabels[change].text}${time}`;
-      cell.setAttribute('aria-label', cell.title);
-    }
-  }
-
-  function appendFactCells(tr, preset, schedule, tzKeys, label, changes) {
+  function appendFactCells(tr, preset, schedule, tzKeys, label, epoch, group) {
     tzKeys.forEach(hk => {
       const td = document.createElement('td');
       const raw = schedule?.[String(hk)];
@@ -157,9 +126,10 @@
         img.width = 20; img.height = 20; img.alt = ''; img.setAttribute('aria-hidden', 'true'); img.decoding = 'async';
         td.appendChild(img);
       }
-      if (changes && state !== 'unknown') {
-        const start = parseTimeLabelStartMinutes(preset.time_zone[String(hk)]?.[1] ?? timeLabel);
-        appendScheduleChanges(td, changes, start);
+      if (state !== 'unknown') {
+        window.ScheduleOverlay?.cell(td, {
+          epoch, group, start: parseTimeLabelStartMinutes(preset.time_zone[String(hk)]?.[1] ?? timeLabel),
+        });
       }
       tr.appendChild(td);
     });
@@ -176,24 +146,6 @@
     item.appendChild(box);
     item.appendChild(document.createTextNode(' Дані відсутні'));
     legend.appendChild(item);
-  }
-
-  function injectScheduleChangeLegend(table) {
-    const legend = document.querySelector('.legend');
-    if (!legend) return;
-    legend.querySelectorAll('.legend-schedule-change').forEach(item => item.remove());
-    if (!table.querySelector('.schedule-change')) return;
-
-    for (const [change, { symbol, text }] of Object.entries(diffLabels)) {
-      const item = document.createElement('div');
-      item.className = 'legend-item legend-schedule-change';
-      const box = document.createElement('span');
-      box.className = `legend-box change-${change}`;
-      box.textContent = symbol;
-      box.setAttribute('aria-hidden', 'true');
-      item.append(box, text);
-      legend.appendChild(item);
-    }
   }
 
   // ===== Helpers for mapping update timestamps to time slot columns =====
@@ -538,7 +490,7 @@
       if (status === 'missing') {
         appendMissingSchedule(tr, tzKeys.length);
       } else {
-        appendFactCells(tr, preset, schedule, tzKeys, label, changesForDay(dayEpoch)?.[gpvKey]);
+        appendFactCells(tr, preset, schedule, tzKeys, label, dayEpoch, gpvKey);
       }
       return tr;
     }
@@ -558,7 +510,7 @@
     table.appendChild(thead);
     table.appendChild(tbody);
     injectUnknownLegendIfNeeded();
-    injectScheduleChangeLegend(table);
+    window.ScheduleOverlay?.legend(table);
     table.dataset.scheduleReady = 'true';
 
     // Return tzKeys for highlighting
@@ -618,13 +570,12 @@
       tbody.appendChild(tr);
       table.appendChild(thead);
       table.appendChild(tbody);
-      injectScheduleChangeLegend(table);
+      window.ScheduleOverlay?.legend(table);
       table.dataset.scheduleReady = 'true';
       return;
     }
 
     const names = preset?.sch_names || {};
-    const dayChanges = changesForDay(targetEpoch);
 
     for (const gpvKey of gpvKeys) {
       const tr = document.createElement('tr');
@@ -638,7 +589,7 @@
       if (status === 'missing') {
         appendMissingSchedule(tr, tzKeys.length);
       } else {
-        appendFactCells(tr, preset, schedule, tzKeys, displayGroupName(names[gpvKey]) || gpvKey, dayChanges?.[gpvKey]);
+        appendFactCells(tr, preset, schedule, tzKeys, displayGroupName(names[gpvKey]) || gpvKey, targetEpoch, gpvKey);
       }
 
       tbody.appendChild(tr);
@@ -647,7 +598,7 @@
     table.appendChild(thead);
     table.appendChild(tbody);
     injectUnknownLegendIfNeeded();
-    injectScheduleChangeLegend(table);
+    window.ScheduleOverlay?.legend(table);
     table.dataset.scheduleReady = 'true';
 
     return { tzKeys, times };

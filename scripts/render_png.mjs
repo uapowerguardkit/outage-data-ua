@@ -12,7 +12,7 @@
 
 import path from 'node:path';
 import { ensureExists, startStaticServer, createBrowser, renderPage } from './lib/renderer.mjs';
-import { diffImageName } from './lib/render-state.mjs';
+import { diffImageName, prepareDiff } from '../plugins/renderers/diff/index.mjs';
 
 function parseArgs(argv) {
   const args = {};
@@ -62,9 +62,6 @@ const timeoutMs = Number(args.timeout || 30000);
     process.exit(1);
   }
 
-  // Ensure output directory exists (handled by renderer.mjs ensureExists? No, that's for input. We need mkdir here or in renderer)
-  // The original script did mkdir. The new renderer.mjs doesn't seem to do mkdir for output.
-  // Wait, I should check renderer.mjs again. It doesn't do mkdir. I should do it here.
   const { mkdir } = await import('node:fs/promises');
   await mkdir(path.dirname(outPath), { recursive: true });
 
@@ -79,7 +76,7 @@ const timeoutMs = Number(args.timeout || 30000);
       htmlPath,
       jsonPath,
       outPath,
-      highlightChanges,
+      prepare: highlightChanges ? prepareDiff : undefined,
       gpvKey,
       dayArg,
       theme,

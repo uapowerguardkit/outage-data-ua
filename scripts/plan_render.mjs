@@ -1,10 +1,11 @@
+import { plannedRegions, snapshotRegions } from './lib/region-config.mjs';
 import { appendFile, copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expectedImages, needsRender, renderStateFile, stampRender } from './lib/render-state.mjs';
 import { compareSchedules, readJsonIfPresent, scheduleDiffHash, scheduleDiffPath } from './lib/schedule-diff.mjs';
 
 const {
-  REGION, REGION_SOURCES_JSON = '{}', GITHUB_OUTPUT, RENDER_REGIONS, RENDER_OUTPUT = 'rendered',
+  REGION, GITHUB_OUTPUT, RENDER_REGIONS, RENDER_OUTPUT = 'rendered',
   PUBLISHED_DATA_DIR, FORCE_RENDER,
 } = process.env;
 const action = process.argv[2];
@@ -58,7 +59,9 @@ if (action === '--stamp') {
     }
   }
 } else {
-  const regions = REGION ? [REGION] : Object.keys(JSON.parse(REGION_SOURCES_JSON));
+  const regions = process.env.PLAN_FROM_SNAPSHOTS === '1'
+    ? await snapshotRegions()
+    : REGION ? [REGION] : plannedRegions(process.env);
   const plan = [];
   for (const region of regions) {
     const input = await renderInput(region, PUBLISHED_DATA_DIR).catch(error => {

@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startStaticServer, createBrowser, renderPage } from '../../scripts/lib/renderer.mjs';
+import { diff as diffPlugin, prepareDiff } from '../../plugins/renderers/diff/index.mjs';
+import { renderPlan } from '../../scripts/lib/render-plan.mjs';
 import { compareSchedules } from '../../scripts/lib/schedule-diff.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -37,7 +39,9 @@ async function view(template, data, check, day = 'today', diff) {
       window.__GPV_KEY__ = gpv;
       window.__SCHEDULE_DIFF__ = diff;
     }, { data, gpv, diff });
+    if (diff) await page.addInitScript({ path: path.join(root, 'plugins/renderers/diff/draw.js') });
     await page.goto(`${baseURL}/templates/html/${template}?day=${day}`);
+    if (diff) await page.addStyleTag({ path: path.join(root, 'plugins/renderers/diff/draw.css') });
     const selector = template === 'summary-item.html' ? '.summary-card' : template === 'groups-template.html' || template === 'week-template.html' ? '#matrix' : '#today';
     await page.waitForSelector(`${selector}[data-schedule-ready="true"]`, { timeout: 3000 });
     assert.deepEqual(errors, []);
@@ -238,18 +242,18 @@ test('daily PNG pairs keep highlights in the diff file and reuse the plain PNG w
     const outPath = path.join(dir, `${name}.png`);
     const diffOutPath = pair ? path.join(dir, `${name}-diff.png`) : undefined;
     await renderPage({ browser, baseURL, projectRoot: root, htmlPath: path.join(root, 'templates/html', template),
-      jsonPath, outPath, diffOutPath, theme: 'light', deviceScaleFactor: 1, ...options });
+      jsonPath, outPath, variants: pair ? [{ file: path.basename(diffOutPath), prepare: prepareDiff }] : [], theme: 'light', deviceScaleFactor: 1, ...options });
     return pair ? Promise.all([readFile(outPath), readFile(diffOutPath)]) : readFile(outPath);
   }
   const [dailyPlain, dailyDiff] = await render('emergency-template.html', 'daily', { pair: true, gpvKey: gpv });
   assert.ok(!sameRendering(dailyDiff, dailyPlain), 'daily highlights should be visible');
-  const explicit = await render('emergency-template.html', 'daily-explicit', { highlightChanges: true, gpvKey: gpv });
+  const explicit = await render('emergency-template.html', 'daily-explicit', { prepare: prepareDiff, gpvKey: gpv });
   assert.ok(sameRendering(explicit, dailyDiff), 'explicit highlights should match the diff PNG');
   const [groupsPlain, groupsDiff] = await render('groups-template.html', 'groups-today', { pair: true });
   assert.ok(!sameRendering(groupsDiff, groupsPlain), 'group highlights should be visible');
   const [tomorrowPlain, tomorrowDiff] = await render('groups-template.html', 'groups-tomorrow', { pair: true, dayArg: 'tomorrow' });
   assert.deepEqual(tomorrowDiff, tomorrowPlain);
-  const summaryWith = await render('summary-item.html', 'summary-with', { highlightChanges: true, gpvKey: gpv });
+  const summaryWith = await render('summary-item.html', 'summary-with', { prepare: prepareDiff, gpvKey: gpv });
   await rm(diffFile);
   const [emptyPlain, emptyDiff] = await render('emergency-template.html', 'daily-empty', { pair: true, gpvKey: gpv });
   assert.ok(sameRendering(emptyPlain, dailyPlain), 'plain PNG should ignore the diff file');
@@ -276,4 +280,26 @@ test('PNG renderer accepts explicit empty states and rejects uninitialized summa
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test('renderer plugins can use their own markup and a diff without a known template name', async t => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'outage-render-card-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const jsonPath = path.join(dir, 'kyiv.json');
+  await writeFile(jsonPath, JSON.stringify(incident));
+  await mkdir(path.join(dir, 'schedule-diffs'));
+  await writeFile(path.join(dir, 'schedule-diffs/kyiv.json'), JSON.stringify({ '2026-10-30': { [gpv]: { 0: 'added' } } }));
+
+  const card = { id: 'card', plan: () => [{
+    htmlPath: path.join(root, 'tests/fixtures/render-card.html'), file: 'card.png',
+    gpvKey: gpv, readySelectors: ['#card'], containerSelector: 'main',
+  }] };
+  const [{ file, ...options }] = renderPlan(incident, [card], [diffPlugin({ targets: ['card'] })]).jobs;
+  const outPath = path.join(dir, file);
+  const diffOutPath = path.join(dir, options.variants[0].file);
+  const size = await renderPage({
+    ...options, browser, baseURL, projectRoot: root, jsonPath, outPath, theme: 'light', deviceScaleFactor: 1,
+  });
+  assert.deepEqual(size, { width: 80, height: 40 });
+  assert.ok(!sameRendering(await readFile(outPath), await readFile(diffOutPath)));
 });

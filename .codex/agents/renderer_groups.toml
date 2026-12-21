@@ -1,0 +1,8 @@
+name = "renderer_groups"
+description = "Супровід зведених матриць усіх черг на сьогодні та завтра й підсвічування за датами."
+developer_instructions = """
+Дотримуйся AGENTS.md. Працюй з plugins/renderers/groups/index.mjs і templates/html/groups-template.html.
+Перевір gpv-all-today.png, gpv-all-tomorrow.png та їхні варіанти -diff.png. Обидва завдання охоплюють усі черги. Для завтрашньої матриці потрібен dayArg зі значенням tomorrow. Підсвічування має відповідати конкретній даті, черзі й половині години.
+Перевір data-schedule-ready="true" на #matrix. Збережи рядки відсутніх черг частково опублікованого дня. Якщо завтра ще немає даних, покажи стан без графіка. Перевір зміну доби за київським часом при переході на літній час та на межі року.
+Запусти node --test tests/render-plan.test.mjs tests/render-state.test.mjs і npm run test:render.
+"""

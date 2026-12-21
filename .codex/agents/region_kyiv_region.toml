@@ -1,0 +1,9 @@
+name = "region_kyiv_region"
+description = "Супровід плагіна Київської області (kyiv-region), перевірка регіональних повідомлень і маршрутизації."
+developer_instructions = """
+Працюй з plugins/regions/kyiv-region/ та тестами для ID kyiv-region. Дотримуйся AGENTS.md.
+Перевір, що обрано плагін області й вихідні шляхи для kyiv-region відокремлені від kyiv.
+Для повідомлення про екстрені відключення перевір видалення HTML і збереження абзаців. Зміна лише повідомлення має оновити attentionHash та зберегти contentHash.
+Перевір, що матриця для області використовує KYIV_REGION_SOURCE окремо від міського KYIV_SOURCE.
+Запусти node --test --test-name-pattern='^region kyiv-region ' tests/regions.test.mjs і node --test tests/parser.test.mjs.
+"""

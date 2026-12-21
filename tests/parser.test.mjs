@@ -6,6 +6,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { getRegion } from '../scripts/lib/regions.js';
+import { parseFile } from '../scripts/parse_fact.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const incident = JSON.parse(await readFile(new URL('fixtures/kyiv-midnight.json', import.meta.url), 'utf8'));
@@ -54,7 +56,7 @@ test('parser stores the attention banner without changing contentHash', async ()
       assert.equal(result.status, 0, result.stderr);
       return JSON.parse(await readFile(output, 'utf8'));
     };
-    // Shortened markup of dtek-krem.com.ua as served on 09.11.2026
+    // Shortened regional banner from 09.11.2026
     const withBanner = await parse('<div class="m-attention__body"><div class="m-attention__text"><p>В <strong>Білоцерківському та Обухівському районах</strong> введені <strong>екстрені відключення.</strong>&nbsp;</p>\n<p>В інших районах області&nbsp; діють стабілізаційні відключення.<br>Дякуємо за ваше розуміння!&nbsp;&nbsp;</p>\n<p>&nbsp;</p></div></div>');
     const text = 'В Білоцерківському та Обухівському районах введені екстрені відключення.\nВ інших районах області діють стабілізаційні відключення.\nДякуємо за ваше розуміння!';
     assert.deepEqual(withBanner.attention, { text });
@@ -66,5 +68,54 @@ test('parser stores the attention banner without changing contentHash', async ()
     assert.equal(withBanner.meta.contentHash, withoutBanner.meta.contentHash);
   } finally {
     await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('embedded literals keep their exact hash and executable expressions are rejected', async t => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'outage-literals-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const input = path.join(dir, 'source.html');
+  const output = path.join(dir, 'kyiv.json');
+  async function parse(fact, preset = '') {
+    const weekly = preset ? `DisconSchedule.preset = ${preset};` : '';
+    await writeFile(input, `<script>DisconSchedule.fact = ${fact}; ${weekly}</script>`);
+    const result = spawnSync(process.execPath, [path.join(root, 'scripts/parse_fact.js'), '--region', 'kyiv', '--in', input, '--out', output], { encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    return JSON.parse(await readFile(output, 'utf8'));
+  }
+  const literal = "{ today: 123, data: {}, update: 'literal }', /* ] */ }";
+  const weekly = '{ "data" : {} }';
+  const good = await parse(literal, weekly);
+  assert.deepEqual(good.fact, { today: 123, data: {}, update: 'literal }' });
+  assert.deepEqual(good.preset, { data: {} });
+  assert.equal(good.meta.contentHash, createHash('sha256').update(literal + '|' + weekly).digest('hex'));
+
+  const rejected = await parse('{today: 1 + 1}');
+  assert.equal(rejected.lastUpdateStatus.code, 422);
+  assert.equal(rejected.lastUpdateStatus.attempt, 2);
+  assert.deepEqual({ ...rejected, lastUpdateStatus: good.lastUpdateStatus }, good);
+
+  for (const raw of ['', '{broken:}']) {
+    const optional = await parse(literal, raw);
+    assert.equal(optional.preset, null);
+    assert.equal(optional.meta.contentHash, createHash('sha256').update(literal + '|' + raw).digest('hex'));
+  }
+});
+
+test('invalid plugin output never replaces a published schedule', async t => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'outage-contract-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const input = path.join(dir, 'source.html');
+  const output = path.join(dir, 'kyiv.json');
+  await writeFile(input, 'fixture');
+  await writeFile(output, JSON.stringify(incident));
+  let result;
+  t.mock.method(getRegion('kyiv'), 'parse', () => result);
+  const valid = { fact: incident.fact, preset: null, attention: null, failedDays: [] };
+  for (result of [undefined, {}, { ...valid, fact: {} }, { ...valid, preset: 'broken' }, { ...valid, failedDays: [null] }]) {
+    parseFile({ region: 'kyiv', input, output });
+    const { lastUpdateStatus, ...kept } = JSON.parse(await readFile(output, 'utf8'));
+    assert.equal(lastUpdateStatus.code, 422);
+    assert.deepEqual(kept, incident);
   }
 });

@@ -1,0 +1,9 @@
+name = "region_poltava"
+description = "Супровід плагіна Полтавщини (poltava), перевірка двох дат, півгодинних інтервалів і відновлення даних."
+developer_instructions = """
+Працюй з plugins/regions/poltava/ та тестами для ID poltava. Дотримуйся AGENTS.md.
+Використовуй локальну таблицю tests/fixtures/poltava-14-12-2026.html. Перевір дату дії, 48 комірок для кожної черги та порожні години тижневого графіка.
+Розрізняй помилку сьогодні, відсутність публікації на завтра й помилку отримання завтрашніх даних. В останньому випадку перевір відновлення через failedDays із попереднього JSON.
+На тестових значеннях перевір POLTAVA_SOURCE і роботу з POLTAVA_PROXY_URL та без нього. Переконайся, що дані проксі ізольовані від інших регіонів.
+Запусти node --test --test-name-pattern='^region poltava ' tests/regions.test.mjs і node --test tests/poltava.test.mjs.
+"""

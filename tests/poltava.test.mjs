@@ -5,7 +5,11 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import poltava from '../scripts/lib/poltava.js';
+import poltava from '../plugins/regions/poltava/source.js';
+import parse from '../plugins/regions/poltava/parse.js';
+import schedule from '../scripts/lib/schedule.js';
+
+const parseSnapshot = html => parse(html, schedule);
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 // Source response for 14-12-2026, without styles and the duplicate vertical table.
@@ -19,8 +23,8 @@ const brokenTable = body.replace(/(<td class="gpv-c[^"]*)gpv-s2/, '$1gpv-s9');
 const withoutQueue = body.replace(/(<td class="gpv-q"[^>]*>\s*)6\.2/g, '$1');
 const withoutUpdateTime = body.replace(/Оновлено:[^<]*/, '');
 
-const todayEpoch = String(poltava.kyivMidnightEpoch(2026, 12, 14));
-const tomorrowEpoch = String(poltava.kyivMidnightEpoch(2026, 12, 15));
+const todayEpoch = String(Date.parse('2026-12-13T22:00:00Z') / 1000);
+const tomorrowEpoch = String(Date.parse('2026-12-14T22:00:00Z') / 1000);
 const day = (date, body, status = 200) => ({ date, status, body });
 const today = (...args) => day('14-12-2026', ...args);
 const tomorrow = (...args) => day('15-12-2026', ...args);
@@ -28,17 +32,8 @@ const snapshot = (days, unloading = []) => poltava.buildSnapshot({ days, unloadi
 const symbols = { yes: '..', no: '##', first: '#.', second: '.#', mfirst: '?.', msecond: '.?', maybe: '??' };
 const row = hours => Array.from({ length: 24 }, (_, h) => symbols[hours[String(h + 1)]]).join('');
 
-test('half-hour states map to common hour states', () => {
-  const cases = [
-    ['on', 'on', 'yes'], ['off', 'off', 'no'], ['maybe', 'maybe', 'maybe'],
-    ['off', 'on', 'first'], ['on', 'off', 'second'], ['off', 'maybe', 'first'], ['maybe', 'off', 'second'],
-    ['maybe', 'on', 'mfirst'], ['on', 'maybe', 'msecond'],
-  ];
-  for (const [a, b, state] of cases) assert.equal(poltava.hourState(a, b), state, `${a}+${b}`);
-});
-
 test('schedule table becomes a fact and preset in the common format', async () => {
-  const { fact, preset, attention } = poltava.parseSnapshot(snapshot([today(body), tomorrow('')]));
+  const { fact, preset, attention } = parseSnapshot(snapshot([today(body), tomorrow('')]));
   assert.equal(fact.today, Date.parse('2026-12-13T22:00:00Z') / 1000);
   assert.equal(fact.update, '14.12.2026 14:51');
   assert.deepEqual(Object.keys(fact.data), [todayEpoch]); // tomorrow is not published yet
@@ -67,12 +62,12 @@ test('emergency schedule (ГАВ) is reported first in attention', () => {
     { unloaddata: '14-12-2026', beginhour: 7, beginminute: 5, unloadingtypeid: 1 },
     { unloaddata: '14-12-2026', beginhour: 0, beginminute: 0, unloadingtypeid: 5 },
   ]))];
-  const { attention } = poltava.parseSnapshot(snapshot([today(body)], unloading));
+  const { attention } = parseSnapshot(snapshot([today(body)], unloading));
   assert.equal(attention.split('\n')[0], '14.12.2026 з 07:05 в Полтавській області застосований графік аварійного відключення (ГАВ).');
 });
 
 test('missing update time is null rather than the fetch time', () => {
-  const { fact, preset } = poltava.parseSnapshot(snapshot([today(withoutUpdateTime)]));
+  const { fact, preset } = parseSnapshot(snapshot([today(withoutUpdateTime)]));
   assert.equal(fact.update, null);
   assert.equal(preset.updateFact, null);
 });
@@ -160,7 +155,7 @@ test('broken schedule for tomorrow does not block today', async t => {
 });
 
 test('notice for tomorrow is kept in attention without adding a day', () => {
-  const { fact, attention, failedDays } = poltava.parseSnapshot(snapshot([today(body), tomorrow(notice)]));
+  const { fact, attention, failedDays } = parseSnapshot(snapshot([today(body), tomorrow(notice)]));
   assert.deepEqual(Object.keys(fact.data), [todayEpoch]);
   assert.deepEqual(failedDays, []);
   assert.match(attention, /буде опубліковано пізніше\.$/);
@@ -171,7 +166,7 @@ test('request dates follow the Kyiv calendar', () => {
 });
 
 test('a schedule published the day before uses the effective date', () => {
-  const { fact } = poltava.parseSnapshot(snapshot([tomorrow(nextBody)]));
+  const { fact } = parseSnapshot(snapshot([tomorrow(nextBody)]));
   assert.equal(String(fact.today), tomorrowEpoch);
   assert.equal(fact.update, '14.12.2026 14:51');
   assert.equal(Object.keys(fact.data[tomorrowEpoch]).length, 12);
@@ -195,7 +190,7 @@ test('stalled requests and body reads are aborted independently', { timeout: 200
   assert.equal(signals.size, 4);
   assert.deepEqual(result.days, [today(body), tomorrow('', 0)]);
   assert.deepEqual(result.unloading, [today('', 0), tomorrow('', 0)]);
-  const { fact, failedDays } = poltava.parseSnapshot(poltava.buildSnapshot(result));
+  const { fact, failedDays } = parseSnapshot(poltava.buildSnapshot(result));
   assert.equal(Object.keys(fact.data[todayEpoch]).length, 12);
   assert.deepEqual(failedDays, [tomorrowEpoch]);
 });

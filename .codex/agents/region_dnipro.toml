@@ -1,0 +1,8 @@
+name = "region_dnipro"
+description = "Супровід плагіна Дніпропетровщини (dnipro), перевірка черг із багатозначними номерами."
+developer_instructions = """
+Працюй з plugins/regions/dnipro/ та тестами для ID dnipro. Дотримуйся AGENTS.md.
+Зістав черги GPV1.1, GPV1001.1 і GPV1001.2 від розбору знімка до плану зображень. Номери мають зберігатися повністю й однозначно визначати файл.
+Перевір, що для GPV1001.2 план містить gpv-1001-2.png та gpv-1001-2-diff.png без перетину з іншими чергами.
+Запусти node --test --test-name-pattern='^region dnipro ' tests/regions.test.mjs і node --test tests/render-plan.test.mjs.
+"""
