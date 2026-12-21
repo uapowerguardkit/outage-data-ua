@@ -15,5 +15,5 @@ renderHeader(input, { allGroups: true });
 
 renderTable(document.getElementById('matrix'), preset, groupRows(input.data, epoch), {
   splitCorner: true,
-  missing: 'Дані графіка відсутні' + (date ? ' на ' + date : ''),
+  missing: 'Дані розкладу відсутні' + (date ? ' на ' + date : ''),
 });

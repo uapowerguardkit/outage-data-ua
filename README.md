@@ -1,7 +1,7 @@
 <h1 align="center">⚡ outage-data-ua</h1>
 
 <p align="center">
-  <strong>Графіки відключень електроенергії в Україні</strong><br>
+  <strong>Розклади відключень електроенергії в Україні</strong><br>
   Дані за регіонами й чергами для застосунків, ботів і сайтів
 </p>
 
@@ -20,8 +20,8 @@
 | Що потрібно | Пряме посилання |
 | --- | --- |
 | Розклад для всіх черг регіону | [`kyiv-region.json`](https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/kyiv-region.json) |
-| Графік черги 2.1 | [`gpv-2-1.png`](https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/images/kyiv-region/gpv-2-1.png) |
-| Той самий графік із підсвіченими змінами | [`gpv-2-1-diff.png`](https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/images/kyiv-region/gpv-2-1-diff.png) |
+| Розклад черги 2.1 | [`gpv-2-1.png`](https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/images/kyiv-region/gpv-2-1.png) |
+| Той самий розклад із підсвіченими змінами | [`gpv-2-1-diff.png`](https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/images/kyiv-region/gpv-2-1-diff.png) |
 | Усі черги на сьогодні | [`gpv-all-today.png`](https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/images/kyiv-region/gpv-all-today.png) |
 
 ### Як прочитати розклад у JavaScript
@@ -44,7 +44,7 @@ for (const [key, [, start, end]] of Object.entries(preset?.time_zone ?? {})) {
 
 ## Як читати JSON
 
-1. **Дата.** Ключі `fact.data` — початки опублікованих діб у секундах Unix. `fact.today` вказує на поточну добу графіка. Звіряйте дату за `Europe/Kyiv`. Під час переходу на літній чи зимовий час між сусідніми півночами може бути 23 або 25 годин.
+1. **Дата.** Ключі `fact.data` — початки опублікованих діб у секундах Unix. `fact.today` вказує на поточну добу розкладу. Звіряйте дату за `Europe/Kyiv`. Під час переходу на літній чи зимовий час між сусідніми півночами може бути 23 або 25 годин.
 2. **Черга.** Для черги 2.1 виберіть ключ `GPV2.1` у розкладі потрібної доби.
 3. **Година.** Кожному ключу відповідає проміжок у `preset.time_zone`. Наприклад, `"1"` зазвичай означає 00:00–01:00.
 
@@ -59,7 +59,7 @@ for (const [key, [, start, end]] of Object.entries(preset?.time_zone ?? {})) {
 | `msecond` | 🟢 Світло є | 🟠 Можливе відключення |
 
 > [!IMPORTANT]
-> Відсутня дата, черга або година означає, що даних немає. Графік не підтверджує фактичний стан електропостачання за адресою.
+> Відсутня дата, черга або година означає, що даних немає. Розклад не підтверджує фактичний стан електропостачання за адресою.
 
 ### Актуальність даних
 
@@ -67,19 +67,19 @@ for (const [key, [, start, end]] of Object.entries(preset?.time_zone ?? {})) {
 | --- | --- |
 | `fact.update` | Час оновлення в джерелі, якщо відомий |
 | `lastUpdated` | Час успішної обробки опублікованої версії |
-| `lastUpdateStatus.ok` | За значення `false` у файлі може залишатися попередній графік |
+| `lastUpdateStatus.ok` | За значення `false` у файлі може залишатися попередній розклад |
 | `attention.text` | Повідомлення про зміни чи екстрені відключення, якщо є |
-| `preset.data` | Тижневий графік, якщо він доступний |
+| `preset.data` | Тижневий розклад, якщо він доступний |
 
 ## Як вибрати PNG
 
-Зображення зберігаються в [`images/<регіон>/`](images/). Номер черги `GPV2.1` у назві файлу перетворюється на `gpv-2-1`. Варіанти із суфіксом `-diff` показують зміни графіка. Якщо позначок немає, обидві версії однакові.
+Зображення зберігаються в [`images/<регіон>/`](images/). Номер черги `GPV2.1` у назві файлу перетворюється на `gpv-2-1`. Варіанти із суфіксом `-diff` показують зміни розкладу. Якщо позначок немає, обидві версії однакові.
 
 ## Як працює система
 
 **Джерело → регіональний плагін → JSON → рендерер → PNG**
 
-[Регіональні плагіни](plugins/regions/) отримують і розбирають графіки. Спільний API формує JSON. [Рендерери](plugins/renderers/) читають його й створюють PNG за власними шаблонами. Додаткові шари, зокрема підсвічування змін, підключаються до вибраних шаблонів.
+[Регіональні плагіни](plugins/regions/) отримують і розбирають розклади. Спільний API формує JSON. [Рендерери](plugins/renderers/) читають його й створюють PNG за власними шаблонами. Додаткові шари, зокрема підсвічування змін, підключаються до вибраних шаблонів.
 
 Зовнішній Cron запускає GitHub Actions. Система перевіряє зміни й повторно використовує готові зображення, якщо їхній вміст не змінився.
 
@@ -94,4 +94,4 @@ for (const [key, [, start, end]] of Object.entries(preset?.time_zone ?? {})) {
 
 Дякуємо [усім контриб’юторам](https://github.com/uapowerguardkit/outage-data-ua/graphs/contributors), зокрема [@vprokopovich](https://github.com/vprokopovich) за [парсер для Полтавщини](https://github.com/uapowerguardkit/outage-data-ua/pull/36).
 
-[Дзеркало графіків Полтавщини](https://github.com/yaroslav2901/OE_OUTAGE_DATA) підтримує [@yaroslav2901](https://github.com/yaroslav2901).
+[Дзеркало розкладів Полтавщини](https://github.com/yaroslav2901/OE_OUTAGE_DATA) підтримує [@yaroslav2901](https://github.com/yaroslav2901).

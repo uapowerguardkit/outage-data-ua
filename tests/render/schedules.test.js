@@ -54,7 +54,7 @@ async function view(template, data, check, day = 'today', diff) {
 test('incident snapshot shows missing data and separates source and received timestamps', async () => {
   await view('emergency', incident, async page => {
     assert.equal(await page.locator('#today tbody tr th').first().textContent(), '30 жовтня');
-    assert.equal(await page.locator('.schedule-missing').textContent(), 'Дані графіка відсутні');
+    assert.equal(await page.locator('.schedule-missing').textContent(), 'Дані розкладу відсутні');
     assert.equal(await page.locator('#today tbody td').count(), 0);
     const timestamp = await page.locator('#lastUpdated').textContent();
     assert.match(timestamp, /Оновлення розкладу в джерелі: 28\.10\.2026 23:35/);
@@ -72,7 +72,7 @@ test('missing variants never imply uninterrupted power in emergency or summary',
         assert.equal(await page.locator('.schedule-missing').count(), 1);
       });
       await view('summary', fixture, async page => {
-        assert.equal(await page.locator('.summary-status').textContent(), 'Дані графіка відсутні');
+        assert.equal(await page.locator('.summary-status').textContent(), 'Дані розкладу відсутні');
         assert.equal(await page.locator('.badge-unknown').textContent(), '?');
         assert.equal(await page.locator('.badge-on, .badge-off').count(), 0);
       });
@@ -91,7 +91,7 @@ test('partial or invalid slots stay unknown rather than white or ON', async t =>
         assert.equal(await page.locator('.legend-unknown').count(), 1);
       });
       await view('summary', withSchedule(schedule), async page => {
-        assert.equal(await page.locator('.summary-status').textContent(), 'Дані графіка неповні');
+        assert.equal(await page.locator('.summary-status').textContent(), 'Дані розкладу неповні');
         assert.equal(await page.locator('.badge-unknown').textContent(), '?');
       });
     });
@@ -106,7 +106,7 @@ test('a missing or duplicate time column cannot hide an outage in the summary', 
     else delete time_zone[24];
     fixture.preset = { ...incident.preset, time_zone };
     await view('summary', fixture, async page => {
-      assert.equal(await page.textContent('.summary-status'), 'Дані графіка неповні');
+      assert.equal(await page.textContent('.summary-status'), 'Дані розкладу неповні');
       assert.equal(await page.locator('.badge-on').count(), 0);
     });
   }
@@ -126,7 +126,7 @@ test('all-groups matrix includes missing groups from a partially published day',
   await view('groups', fixture, async page => {
     assert.equal(await page.locator('#matrix tbody tr').count(), 2);
     assert.equal(await page.locator('td.state-yes').count(), 24);
-    assert.match(await page.locator('tr[data-schedule-status="missing"]').textContent(), /46\.1.*Дані графіка відсутні/);
+    assert.match(await page.locator('tr[data-schedule-status="missing"]').textContent(), /46\.1.*Дані розкладу відсутні/);
   });
 });
 

@@ -213,7 +213,7 @@ test('strict parsing rejects external references and unusable labels without exp
 test('strict parsing accepts free text, dates and new fields while ignoring links outside the output', async t => {
   const { input, output, parse } = await strictParser(t);
   const fact = { ...incident.fact, extra: { message: 'Група 45.1, м.Українка', active: true } };
-  const banner = 'Графік на 21.12.2026 з 09:30 до 12:00. Дякуємо за розуміння!';
+  const banner = 'Розклад на 21.12.2026 з 09:30 до 12:00. Дякуємо за розуміння!';
   await writeFile(input, `<a href="https://example.invalid">Деталі</a>
     <div class="m-attention__text">${banner}</div>
     DisconSchedule.fact = ${JSON.stringify(fact)};

@@ -110,7 +110,7 @@ test('region cherkasy maps 12 interval rows to the public PNG plan', () => {
   const dates = ['2026-12-21', '2026-12-22'];
   const groups = Array.from({ length: 12 }, (_, n) => `${1 + Math.floor(n / 2)}.${1 + n % 2}`);
   const rows = groups.map(group => `${group} 09:30 - 12:00`);
-  const articles = [{ title: 'Графік (ГПВ) на 21 грудня', date: dates[0], updated: '20.12.2026 20:16', rows }];
+  const articles = [{ title: 'Розклад (ГПВ) на 21 грудня', date: dates[0], updated: '20.12.2026 20:16', rows }];
   const parsed = plugin.parse(JSON.stringify({ dates, articles }), schedule);
   assert.equal(parsed.fact.data[parsed.fact.today]['GPV1.1'][10], 'second');
   const files = expectedImages({ regionId: plugin.id, ...parsed });

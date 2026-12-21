@@ -102,12 +102,12 @@ test('bubbles distinguishes a missing day or group, partial data and confirmed p
   const missing = await openCard(t, input, 'today', 'GPV1001.2');
   assert.equal(await missing.innerText('h1'), 'Черга 1001.2');
   for (const page of [tomorrow, missing]) {
-    assert.equal(await page.innerText('#duration'), 'Дані графіка відсутні');
+    assert.equal(await page.innerText('#duration'), 'Дані розкладу відсутні');
     assert.equal(await page.locator('.hour.unknown').count(), 24);
     assert.ok(await page.isVisible('footer .unknown'));
   }
   const partial = await openCard(t, fact({ 1: 'no', 2: 'unsupported' }));
-  assert.equal(await partial.innerText('#duration'), 'Неповні дані графіка');
+  assert.equal(await partial.innerText('#duration'), 'Неповні дані розкладу');
   assert.equal(await partial.locator('.hour.unknown').count(), 23);
   const powered = await openCard(t, input);
   assert.equal(await powered.innerText('#duration'), 'без світла 0 год');

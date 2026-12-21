@@ -2,7 +2,7 @@
 
 [Модуль області](index.js) використовує `KYIV_REGION_SOURCE` і [спільний завантажувач Playwright](../shared/embedded.js). Перевіряйте `data/kyiv-region.json` та `images/kyiv-region/` окремо від [Києва](../kyiv/).
 
-Для повідомлення про екстрені відключення [парсер](../shared/embedded-parse.js) зберігає текст блока `.m-attention__text` у `attention.text` без HTML, з переносами між абзацами. Якщо змінився лише цей текст, змінюється `meta.attentionHash`, а `meta.contentHash` графіка зберігається. Без повідомлення очікуйте `attention: null`.
+Для повідомлення про екстрені відключення [парсер](../shared/embedded-parse.js) зберігає текст блока `.m-attention__text` у `attention.text` без HTML, з переносами між абзацами. Якщо змінився лише цей текст, змінюється `meta.attentionHash`, а `meta.contentHash` розкладу зберігається. Без повідомлення очікуйте `attention: null`.
 
 ## Локальна перевірка
 

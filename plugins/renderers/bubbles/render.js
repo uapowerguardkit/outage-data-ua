@@ -11,8 +11,8 @@ const halves = new Map([
 ]);
 
 function durationText(slots) {
-  if (slots.every(slot => slot === 'unknown')) return 'Дані графіка відсутні';
-  if (slots.includes('unknown')) return 'Неповні дані графіка';
+  if (slots.every(slot => slot === 'unknown')) return 'Дані розкладу відсутні';
+  if (slots.includes('unknown')) return 'Неповні дані розкладу';
 
   const count = slots.filter(slot => slot === 'off').length;
   const hours = Math.floor(count / 2);
