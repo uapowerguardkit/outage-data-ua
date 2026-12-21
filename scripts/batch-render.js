@@ -5,7 +5,7 @@
 //   node scripts/batch-render.js --scale 2           # HiDPI export
 //   node scripts/batch-render.js --region kyiv-region  # only one region (by regionId or by file stem)
 //
-// Requirements: Node.js 18+, Playwright installed (chromium).
+// Requirements: Node.js 22+, Playwright installed (chromium).
 
 import { readdir, readFile, mkdir, stat } from 'node:fs/promises';
 import path from 'node:path';

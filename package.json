@@ -31,7 +31,7 @@
     "pngjs": "7.0.0"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=22"
   },
   "dependencies": {
     "htmlparser2": "10.0.0",

@@ -200,7 +200,7 @@ export function parseFile({ region, input, output, pretty, strict = false }) {
   }
 }
 
-// Node 18 has no import.meta.main. Resolve symlinks so CLI launches still work.
+// Resolve symlinks for CLI launches on all supported Node.js versions.
 const entry = process.argv[1];
 if (entry && fs.existsSync(entry) && fs.realpathSync(entry) === fileURLToPath(import.meta.url)) {
   const args = parseArgs(process.argv);
