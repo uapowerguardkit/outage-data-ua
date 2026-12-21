@@ -5,9 +5,21 @@ import kyivRegion from '../../plugins/regions/kyiv-region/index.js';
 import odesa from '../../plugins/regions/odesa/index.js';
 import dnipro from '../../plugins/regions/dnipro/index.js';
 import poltava from '../../plugins/regions/poltava/index.js';
+import rivne from '../../plugins/regions/rivne/index.js';
+import zhytomyr from '../../plugins/regions/zhytomyr/index.js';
+import khmelnytskyi from '../../plugins/regions/khmelnytskyi/index.js';
+import lviv from '../../plugins/regions/lviv/index.js';
+import zaporizhzhia from '../../plugins/regions/zaporizhzhia/index.js';
+import ivanoFrankivsk from '../../plugins/regions/ivano-frankivsk/index.js';
+import kharkiv from '../../plugins/regions/kharkiv/index.js';
+import kirovohrad from '../../plugins/regions/kirovohrad/index.js';
+import mykolaiv from '../../plugins/regions/mykolaiv/index.js';
 import embedded from '../../plugins/regions/shared/embedded.js';
 
-export const plugins = [cherkasy, kyiv, kyivRegion, odesa, dnipro, poltava];
+export const plugins = [
+  cherkasy, kyiv, kyivRegion, odesa, dnipro, poltava,
+  rivne, zhytomyr, khmelnytskyi, lviv, zaporizhzhia, ivanoFrankivsk, kharkiv, kirovohrad, mykolaiv,
+];
 
 function validateId(id) {
   if (typeof id !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) {

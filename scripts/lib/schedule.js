@@ -95,6 +95,16 @@ export function fromHalfHours({ today, days, update = null, attention = null, fa
   };
 }
 
+export { parseDocument, DomUtils } from 'htmlparser2';
+
+// Restrict rows and cells to the selected table, excluding nested tables.
+export function tableRows(table) {
+  return table.children
+    .flatMap(node => ['thead', 'tbody', 'tfoot'].includes(node.name) ? node.children : [node])
+    .filter(row => row.name === 'tr')
+    .map(row => row.children.filter(cell => cell.name === 'td' || cell.name === 'th'));
+}
+
 // Read text nodes from an entire fragment or its first matching block.
 // A fragment starts inside an implicit root. A selected block must close explicitly.
 function readText(html, className, breaks) {

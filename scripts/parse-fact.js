@@ -188,8 +188,9 @@ export function parseFile({ region, input, output, pretty, strict = false }) {
       validateSchedule(parsed);
       result = buildOutput(region, plugin.affiliation, existing, parsed);
       if (strict) validatePublication(result);
-    } catch (error) {
-      return fail(422, `${error.message} in ${input}`, plugin.skipInitialError);
+    } catch {
+      // Parsing exceptions can quote arbitrary input, even from JSON.parse.
+      return fail(422, 'Invalid regional schedule', plugin.skipInitialError);
     }
     const bytes = save(result);
     logFactSummary(region, result.fact);

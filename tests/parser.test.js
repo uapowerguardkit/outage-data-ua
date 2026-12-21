@@ -224,3 +224,18 @@ test('strict parsing accepts free text, dates and new fields while ignoring link
   assert.deepEqual(data.fact, fact);
   assert.equal(data.attention.text, banner);
 });
+
+test('local parse errors never persist excerpts of a malformed input', async t => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'outage-redaction-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const input = path.join(dir, 'response.html');
+  const output = path.join(dir, 'saved.json');
+  await writeFile(input, '<private-marker>bad response');
+  for (const region of ['lviv', 'ivano-frankivsk', 'mykolaiv']) {
+    await writeFile(output, JSON.stringify({ ...incident, regionId: region }));
+    parseFile({ region, input, output });
+    const saved = await readFile(output, 'utf8');
+    assert.equal(JSON.parse(saved).lastUpdateStatus.code, 422);
+    assert.doesNotMatch(saved, /private-marker/);
+  }
+});

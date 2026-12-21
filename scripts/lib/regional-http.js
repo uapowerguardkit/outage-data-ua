@@ -12,7 +12,7 @@ async function proxyContext(value) {
   });
 }
 
-async function direct(url, { method, headers, form, timeoutMs }) {
+async function direct(url, { method, headers, form, timeoutMs, encoding }) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -20,7 +20,9 @@ async function direct(url, { method, headers, form, timeoutMs }) {
       method, headers, redirect: 'error', signal: controller.signal,
       body: form && new URLSearchParams(form),
     });
-    return { status: response.status, body: await response.text() };
+    const body = encoding === 'utf-8' ? await response.text()
+      : new TextDecoder(encoding).decode(await response.arrayBuffer());
+    return { status: response.status, body };
   } finally {
     clearTimeout(timer);
   }
@@ -31,8 +33,9 @@ export function createRegionalHttp({ source, proxyUrl, proxyEnabled = false }) {
   let closed = false;
   let remaining = 16; // Per region, including concurrent calls and retries.
 
-  async function request(path, { method = 'GET', route = 'direct', timeoutMs = 15_000, headers = {}, form } = {}) {
+  async function request(path, { method = 'GET', route = 'direct', timeoutMs = 15_000, headers = {}, form, encoding = 'utf-8' } = {}) {
     if (closed) throw new Error('Regional HTTP client closed');
+    if (!['utf-8', 'windows-1251'].includes(encoding)) throw new Error('Unsupported regional encoding');
     if (!['direct', 'proxy'].includes(route)) throw new Error('Unknown request route');
     if (!['GET', 'POST'].includes(method) || (form && method !== 'POST')) throw new Error('Invalid method');
     if (!Number.isInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > 60_000) throw new Error('Invalid timeout');
@@ -47,7 +50,7 @@ export function createRegionalHttp({ source, proxyUrl, proxyEnabled = false }) {
     if (proxied && remaining-- <= 0) throw new Error('Regional proxy request limit reached');
 
     try {
-      if (!proxied) return await direct(url, { method, headers, form, timeoutMs });
+      if (!proxied) return await direct(url, { method, headers, form, timeoutMs, encoding });
       // Cache the promise so requests started together share one isolated context.
       if (!client) {
         console.log('[INFO] Opening the regional proxy client');
@@ -57,7 +60,9 @@ export function createRegionalHttp({ source, proxyUrl, proxyEnabled = false }) {
       const response = await context[method.toLowerCase()](url.href, {
         headers, form, timeout: timeoutMs, maxRedirects: 0,
       });
-      return { status: response.status(), body: await response.text() };
+      const body = encoding === 'utf-8' ? await response.text()
+        : new TextDecoder(encoding).decode(await response.body());
+      return { status: response.status(), body };
     } catch {
       // Browser errors can contain credentials. Never retry an unsuccessful proxy request directly.
       throw new Error(proxied ? 'Regional proxy request failed' : 'Regional HTTP request failed');

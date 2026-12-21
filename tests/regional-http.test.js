@@ -65,3 +65,20 @@ test('a failing or missing proxy does not leak configuration or retry directly',
   assert.equal(direct.mock.callCount(), 0);
   await Promise.all([http.close(), missing.close()]);
 });
+
+test('legacy pages are decoded to the same text on both routes', async t => {
+  const bytes = Uint8Array.from([0xd7, 0xe5, 0xf0, 0xe3, 0xe0, 0x20, 0x31]);
+  const direct = t.mock.method(globalThis, 'fetch', async () => new Response(bytes));
+  t.mock.method(playwright, 'newContext', async () => ({
+    get: async () => ({ status: () => 200, body: async () => bytes }),
+    dispose: async () => {},
+  }));
+  const http = createRegionalHttp({ source, proxyUrl, proxyEnabled: true });
+  t.after(() => http.close());
+  await assert.rejects(http.request('/', { encoding: 'invalid' }), /encoding/);
+  assert.equal(direct.mock.callCount(), 0);
+  for (const route of ['direct', 'proxy']) {
+    const { body } = await http.request('/', { route, encoding: 'windows-1251' });
+    assert.equal(body, 'Черга 1');
+  }
+});

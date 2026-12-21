@@ -8,7 +8,7 @@ import dnipro from '../plugins/regions/dnipro/index.js';
 import odesa from '../plugins/regions/odesa/index.js';
 import poltava from '../plugins/regions/poltava/index.js';
 import { createRegionalHttp } from '../scripts/lib/regional-http.js';
-import { getRegion } from '../scripts/lib/regions.js';
+import { getRegion, plugins } from '../scripts/lib/regions.js';
 import * as schedule from '../scripts/lib/schedule.js';
 import { expectedImages } from '../scripts/lib/render-state.js';
 
@@ -21,6 +21,13 @@ function registered(id, plugin) {
   assert.equal(region.id, id);
   return region;
 }
+
+test('all regional entry points resolve to their registered plugins', async () => {
+  for (const { id } of plugins) {
+    const entry = await import('../plugins/regions/' + id + '/index.js');
+    registered(id, entry.default);
+  }
+});
 
 const browserCases = [
   ['kyiv', kyiv, 'GPV45.1', 'gpv-45-1.png'],

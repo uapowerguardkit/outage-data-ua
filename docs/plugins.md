@@ -64,6 +64,15 @@ export default { id: 'lviv', affiliation: 'Львівська область', f
 | [`dnipro`](../plugins/regions/dnipro/README.md) | `DNIPRO_SOURCE` |
 | [`poltava`](../plugins/regions/poltava/README.md) | `POLTAVA_SOURCE` |
 | [`cherkasy`](../plugins/regions/cherkasy/README.md) | `CHERKASY_SOURCE` |
+| [`rivne`](../plugins/regions/rivne/README.md) | `RIVNE_SOURCE` |
+| [`zhytomyr`](../plugins/regions/zhytomyr/README.md) | `ZHYTOMYR_SOURCE` |
+| [`khmelnytskyi`](../plugins/regions/khmelnytskyi/README.md) | `KHMELNYTSKYI_SOURCE` |
+| [`lviv`](../plugins/regions/lviv/README.md) | `LVIV_SOURCE` |
+| [`zaporizhzhia`](../plugins/regions/zaporizhzhia/README.md) | `ZAPORIZHZHIA_SOURCE` |
+| [`ivano-frankivsk`](../plugins/regions/ivano-frankivsk/README.md) | `IVANO_FRANKIVSK_SOURCE` |
+| [`kharkiv`](../plugins/regions/kharkiv/README.md) | `KHARKIV_SOURCE` |
+| [`kirovohrad`](../plugins/regions/kirovohrad/README.md) | `KIROVOHRAD_SOURCE` |
+| [`mykolaiv`](../plugins/regions/mykolaiv/README.md) | `MYKOLAIV_SOURCE` |
 
 За наявності окремого секрету він має пріоритет. Інакше використовується значення за початковим ID з `REGION_SOURCES_JSON`. Якщо обидва значення відсутні, завантаження для регіону пропускається. Для плагінів із підтримкою проксі можна додати `<PREFIX>_PROXY_URL`, зокрема `POLTAVA_PROXY_URL` для Полтавщини.
 
@@ -108,6 +117,8 @@ node --test --test-name-pattern='^region kyiv ' tests/regions.test.js
 ### Завантаження
 
 Плагін надає асинхронну функцію `fetch({ url, region, context, request, minBytes })`. За одну спробу вона повертає `{ html, ok, reason? }`. Поле `html` містить рядок зі знімком, який можна повторно розібрати без мережі. Для кількох запитів збережіть відповіді разом із датами й HTTP-статусами, як у [плагіні Полтавщини](../plugins/regions/poltava/). За невалідної відповіді поверніть `ok: false` і коротку причину без адрес чи секретів. Ядро організовує повторні спроби й запис знімка.
+
+Для одного документа використовуйте [pageRegion](../plugins/regions/shared/page.js). Параметр `encoding` запиту приймає `utf-8` (типово) або `windows-1251`. Плагін із кількома запитами на спробу може обмежити їх повторення через `maxFetchAttempts`. Це значення лише зменшує загальну кількість спроб. Для HTML доступні `schedule.parseDocument`, `schedule.DomUtils`, `schedule.tableRows(table)` і `schedule.textFromHtml`.
 
 За потреби вкажіть у `index.js` додаткові параметри.
 

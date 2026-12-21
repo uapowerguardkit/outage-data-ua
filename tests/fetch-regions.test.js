@@ -136,3 +136,12 @@ test('strict CI fetching rejects diagnostic HTML and redacts upstream failures',
   assert.doesNotMatch(JSON.stringify(warn.mock.calls), /sensitive/);
   assert.deepEqual(await readdir(outputDir), []);
 });
+
+test('a plugin can cap retries across a multi-request snapshot', async t => {
+  const outputDir = await workspace(t);
+  const id = 'ivano-frankivsk';
+  const fetch = t.mock.method(getRegion(id), 'fetch', async () => ({ ok: false, html: '' }));
+  const env = { FETCH_STRICT: '1', MAX_FETCH_RETRY: '3', FETCH_BACKOFF_MS: '1' };
+  await assert.rejects(fetchRegions({ sources: { [id]: 'fixture' }, onlyRegion: id, outputDir, env }), /No valid snapshot/);
+  assert.equal(fetch.mock.callCount(), 1);
+});

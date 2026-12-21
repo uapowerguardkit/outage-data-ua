@@ -1,0 +1,19 @@
+import { bulletinParser } from '../shared/bulletins.js';
+import { pageRegion } from '../shared/page.js';
+
+function dateOf(heading) {
+  // The timestamp after the target date describes this revision.
+  const match = /(\d{2})\.(\d{2})\.(\d{4})/.exec(heading);
+  if (match) return [match[3], match[2], match[1]].join('-');
+}
+
+export default pageRegion({
+  id: 'kirovohrad',
+  affiliation: 'Кіровоградська область',
+  parse: bulletinParser({
+    dateOf,
+    row: /^Черга (\d+\.\d+):\s*(.*)$/u,
+    separator: /\s*,\s*/,
+    parseTime: value => /^\d{1,2}$/.test(value) ? value + ':00' : value,
+  }),
+});

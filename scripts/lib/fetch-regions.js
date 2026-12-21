@@ -67,7 +67,8 @@ export async function fetchRegions({
     });
     try {
       const options = { region, url, context, minBytes, request: http.request };
-      const attempts = (!onlyRegion || env.FETCH_BATCH === '1') && plugin.singleAttemptInBatch ? 1 : retries;
+      const batch = !onlyRegion || env.FETCH_BATCH === '1';
+      const attempts = batch && plugin.singleAttemptInBatch ? 1 : Math.min(retries, plugin.maxFetchAttempts ?? retries);
       const { ok, html } = await fetchSnapshot(plugin, options, attempts, backoffMs);
       if (!ok && env.FETCH_STRICT === '1') throw new Error('No valid snapshot for ' + region);
       const file = path.join(outputDir, region + '.html');
