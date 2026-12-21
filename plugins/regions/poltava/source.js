@@ -10,30 +10,24 @@
  * `fact`/`preset` shape used by the other regions, so consumers and rendering work unchanged.
  */
 
+import { kyivDates } from '../../../scripts/lib/kyiv-time.js';
+
 const SNAPSHOT_ID = 'poltava-schedule-snapshot';
 
-// Requests made by the source page, relative to the URL configured in REGION_SOURCES_JSON.
-const ENDPOINTS = { schedule: '/customs/newgpv-info.php', emergency: '/customs/unloading-info.php' };
-
-const { partsAt } = require('../../../scripts/lib/kyiv-time');
-
-function pad2(n) { return String(n).padStart(2, '0'); }
+// Paths are relative to the configured regional source.
+export const ENDPOINTS = { schedule: '/customs/newgpv-info.php', emergency: '/customs/unloading-info.php' };
 
 // "dd-MM-yyyy" request dates, for the Kyiv calendar day of `now` and the following one.
-function requestDates(now = Date.now()) {
-  const p = partsAt(now);
-  const next = new Date(Date.UTC(p.year, p.month - 1, p.day + 1));
-  return [
-    `${pad2(p.day)}-${pad2(p.month)}-${p.year}`,
-    `${pad2(next.getUTCDate())}-${pad2(next.getUTCMonth() + 1)}-${next.getUTCFullYear()}`,
-  ];
+export function requestDates(now) {
+  return kyivDates(now).map(date => date.split('-').reverse().join('-'));
 }
 
 // Only the regional API client uses the proxy. Keep credentials out of the shared browser.
 async function createProxyClient(proxyUrl) {
   const url = new URL(proxyUrl);
   if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Invalid proxy protocol');
-  return require('playwright').request.newContext({
+  const { request } = await import('playwright');
+  return request.newContext({
     proxy: {
       server: url.origin,
       username: decodeURIComponent(url.username),
@@ -42,7 +36,7 @@ async function createProxyClient(proxyUrl) {
   });
 }
 
-async function fetchDays({ baseUrl, dates = requestDates(), timeoutMs = 12_000, proxyUrl }) {
+export async function fetchDays({ baseUrl, dates = requestDates(), timeoutMs = 12_000, proxyUrl }) {
   let client;
   if (proxyUrl) {
     try {
@@ -92,15 +86,13 @@ async function fetchDays({ baseUrl, dates = requestDates(), timeoutMs = 12_000, 
 /**
  * @param {{ days: Array<{ date: string, status: number, body: string }>, unloading?: Array<{ date: string, status: number, body: string }> }} snapshot
  */
-function buildSnapshot(snapshot) {
+export function buildSnapshot(snapshot) {
   const json = JSON.stringify(snapshot).replace(/</g, '\\u003c');
   return `<!DOCTYPE html>\n<html><head><meta charset="utf-8"><title>Poltava schedule snapshot</title></head><body>\n<script type="application/json" id="${SNAPSHOT_ID}">${json}</script>\n</body></html>\n`;
 }
 
-function readSnapshot(html) {
+export function readSnapshot(html) {
   const m = html.match(new RegExp(`<script[^>]*id="${SNAPSHOT_ID}"[^>]*>([\\s\\S]*?)</script>`));
   if (!m) throw new Error('Schedule snapshot not found');
   return JSON.parse(m[1]);
 }
-
-module.exports = { ENDPOINTS, fetchDays, requestDates, buildSnapshot, readSnapshot };

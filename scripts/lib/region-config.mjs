@@ -57,11 +57,11 @@ export function plannedRegions(env) {
   return [...new Set([...Object.keys(legacySources(env)), ...Object.keys(configuredSources(env))])];
 }
 
-export async function snapshotRegions() {
-  const files = await readdir('outputs', { withFileTypes: true }).catch(error => {
+export async function snapshotRegions(dir = 'outputs', suffix = '.html') {
+  const files = await readdir(dir, { withFileTypes: true }).catch(error => {
     if (error.code === 'ENOENT') return [];
     throw error;
   });
-  return files.filter(file => file.isFile() && file.name.endsWith('.html'))
-    .map(file => file.name.slice(0, -5)).sort();
+  return files.filter(file => file.isFile() && file.name.endsWith(suffix))
+    .map(file => file.name.slice(0, -suffix.length)).sort();
 }

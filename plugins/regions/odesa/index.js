@@ -1,3 +1,3 @@
-const embedded = require('../shared/embedded');
+import embedded from '../shared/embedded.js';
 
-module.exports = { id: 'odesa', ...embedded };
+export default { id: 'odesa', ...embedded };

@@ -1,13 +1,10 @@
-const { readSnapshot, requestDates } = require('./source');
+import { pad2, ukMonthNumber } from '../../../scripts/lib/kyiv-time.js';
+import { readSnapshot, requestDates } from './source.js';
 
 const HALF_STATE = { s1: 'on', s2: 'off', s3: 'maybe' };
 
 // Every schedule table must list all of these queues.
 const GROUPS = ['1.1', '1.2', '2.1', '2.2', '3.1', '3.2', '4.1', '4.2', '5.1', '5.2', '6.1', '6.2'];
-
-const MONTHS_GENITIVE = ['січня', 'лютого', 'березня', 'квітня', 'травня', 'червня', 'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня'];
-
-function pad2(n) { return String(n).padStart(2, '0'); }
 
 function decodeEntities(s) {
   return s
@@ -59,9 +56,9 @@ function parseGpvTable(body) {
 function parseUpdated(body) {
   const m = htmlToText(body).match(/Оновлено:\s*(\d{1,2})\s+([а-яіїєґ']+)\s+(\d{4})\s+(\d{1,2}):(\d{2})/i);
   if (!m) return null;
-  const month = MONTHS_GENITIVE.indexOf(m[2].toLowerCase());
-  if (month === -1) return null;
-  return `${pad2(m[1])}.${pad2(month + 1)}.${m[3]} ${pad2(m[4])}:${m[5]}`;
+  const month = ukMonthNumber(m[2]);
+  if (!month) return null;
+  return `${pad2(m[1])}.${pad2(month)}.${m[3]} ${pad2(m[4])}:${m[5]}`;
 }
 
 function updateKey(update) {
@@ -104,7 +101,7 @@ function scheduleDate(notice) {
   const dates = [...(notice || '').matchAll(/\b(\d{1,2})\s+([а-яіїєґ]+)\s+(\d{4})\s+року/gi)];
   if (dates.length !== 1) return null;
   const [, day, monthName, year] = dates[0];
-  const month = MONTHS_GENITIVE.indexOf(monthName.toLowerCase()) + 1;
+  const month = ukMonthNumber(monthName);
   return month ? `${pad2(day)}-${pad2(month)}-${year}` : null;
 }
 
@@ -120,7 +117,7 @@ function parseDay({ date, status, body }) {
   return { groups, notice, update: groups && parseUpdated(text) };
 }
 
-module.exports = function parse(html, schedule) {
+export default function parse(html, schedule) {
   const { days, unloading } = readSnapshot(html);
   const [todayResponse, tomorrowResponse] = days || [];
   if (!todayResponse) throw new Error('Schedule snapshot has no days');
@@ -157,4 +154,4 @@ module.exports = function parse(html, schedule) {
     attention: [...emergencyText(unloading), ...notices].join('\n') || null,
     failedDays,
   });
-};
+}

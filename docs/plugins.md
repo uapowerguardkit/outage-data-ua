@@ -4,42 +4,64 @@
 
 [Посібник для LLM](llm-contributors.md) містить приклади завдань для агентів, заготовки модулів і перевірку в тимчасовому каталозі.
 
+## Публікація регіонів
+
+Зовнішній Cron запускає [`scheduled.yml`](../.github/workflows/scheduled.yml) через подію `workflow_dispatch`. Цей самий запуск доступний вручну. Параметр `region` обмежує обробку одним регіоном. Параметр `force_render` примусово оновлює зображення для вибраних регіонів.
+
+Завантаження та парсинг відбуваються в одному завданні на регіон. Початковий HTML залишається на виконавці. Після успішної обробки з `--strict` між завданнями передається тільки підготовлений JSON. Планувальник читає кандидатів із `CANDIDATE_DATA_DIR` та порівнює їх зі знімком репозиторію на початку запуску.
+
+У гілці `main` за один запуск GitHub Actions створює **щонайбільше один коміт**. В інших гілках workflow показує статистику підготовлених змін без публікації. Весь комплект файлів регіону має відповідати одній версії графіка.
+
+| Файл | Що містить |
+| --- | --- |
+| `data/<id>.json` | Графік, повідомлення та метадані |
+| `data/schedule-diffs/<id>.json` | Збережені позначки змін, якщо вони є |
+| `images/<id>/render-state.json` | Стан рендера для цього графіка й підсвічування |
+| `images/<id>/*.png` | Усі файли з плану, включно з придатними для повторного використання |
+
+Якщо для п’яти з шести регіонів зміни готові, а шостий не вдалося завантажити, розібрати чи відрендерити, один коміт об’єднає зміни п’яти. Усі опубліковані файли шостого регіону, включно з JSON і позначками змін, залишаться без змін. Наступний запуск повторить спробу від останньої успішної публікації цього регіону.
+
+[Порівняння знімків](../scripts/lib/snapshot.mjs) ігнорує зміни лише в `lastUpdated`, `lastUpdateStatus`, `meta.contentHash`, `meta.attentionHash` та порядку ключів об’єкта. Зміна тексту повідомлення, дати, часу оновлення в джерелі або стану черги істотна. Якщо зміст збігається й усі результати актуальні, повторний запит обходиться без рендеру й коміту. У цьому випадку зберігаються попередні байти JSON разом із часом отримання, який показують таблиці. Після примусового рендеру однакові файли також не створюють порожнього коміту.
+
+[Планувальник](../scripts/plan_render.mjs) розділяє регіони для рендеру (`regions`) та для публікації (`updates`). Якщо змінено лише повідомлення, а всі видимі дані шаблонів, зокрема час у заголовках, збігаються, достатньо оновити JSON. На етапі `--apply` перед заміною файлів регіону перевіряються стан рендера та отримані зображення.
+
 ## Як додати регіон
 
 1. Створіть `plugins/regions/<id>/index.js`. Кожен регіон має власний модуль. Почніть ID з малої латинської літери. Використовуйте малі латинські літери й цифри, відокремлюйте слова дефісами. Уникайте зарезервованих `github` і `github-` на початку ID. [Київ](../plugins/regions/kyiv/), Київщина, Дніпропетровщина й Одещина використовують спільні функції [завантаження та розбору вбудованих даних](../plugins/regions/shared/embedded.js).
-2. Підключіть модуль статичним `require` у [реєстрі регіонів](../scripts/lib/regions.js). Для сумісності CLI обробляє незареєстровані ID спільним модулем вбудованих даних. Тестом перевірте, що ваш ID вибирає саме ваш плагін.
-3. Додайте знеособлений приклад відповіді й тести. Для підключення нового джерела вкажіть супровіднику [назву секрету](#джерела-та-секрети). У коді зберігайте лише ідентифікатори та назви регіонів.
+2. Підключіть модуль статичним імпортом у [реєстрі регіонів](../scripts/lib/regions.js), наприклад `import kyiv from '../../plugins/regions/kyiv/index.js'`, і додайте його до масиву `plugins`. Для сумісності CLI обробляє незареєстровані ID спільним модулем вбудованих даних. Тому [в тесті](../tests/regions.test.mjs) звірте `getRegion(id)` з імпортованим об’єктом плагіна.
+3. У файлі `README.md` поряд з `index.js` опишіть особливості джерела, назву секрету та локальну перевірку. Додайте знеособлений приклад відповіді, тести й [профіль агента](#агент-для-супроводу-регіону). Передайте супровіднику [назву секрету](#джерела-та-секрети).
+
+У [`package.json`](../package.json) задано `"type": "module"`. Для локальних ES-модулів укажіть файл із розширенням, включно з `index.js`. CI будує матрицю регіонів до `npm ci`. У реєстрі та його статичних залежностях імпортуйте лише локальні модулі й вбудовані модулі Node.js. Пакет для окремого джерела завантажуйте в асинхронній функції, як у [завантажувачі Черкащини](../plugins/regions/cherkasy/source.js).
 
 Коли формат збігається, достатньо такого `index.js`, як у Києва.
 
 ```js
-const embedded = require('../shared/embedded');
-module.exports = { id: 'kyiv', ...embedded };
+import embedded from '../shared/embedded.js';
+
+export default { id: 'kyiv', ...embedded };
 ```
 
-Якщо відрізняється тільки парсинг, додайте після `...embedded` поле `parse: require('./parse')`. Для повністю окремого формату можна визначити обидві функції в сусідніх файлах, як у цьому умовному прикладі.
+Якщо відрізняється тільки парсинг, додайте `import parse from './parse.js'` і поле `parse` після `...embedded`. Для окремого формату експортуйте обидві функції за замовчуванням із сусідніх файлів і зберіть їх в `index.js`.
 
 ```js
-module.exports = {
-  id: 'lviv',
-  affiliation: 'Львівська область',
-  fetch: require('./fetch'),
-  parse: require('./parse'),
-};
+import fetch from './fetch.js';
+import parse from './parse.js';
+
+export default { id: 'lviv', affiliation: 'Львівська область', fetch, parse };
 ```
 
 ### Джерела та секрети
 
 [Workflow](../.github/workflows/scheduled.yml) автоматично визначає **назви** секретів за ID регіону. Літери стають великими, дефіси замінюються підкресленнями, до префікса додається `_SOURCE`. Значення супровідник задає вручну в GitHub Actions Secrets. Щоб додати регіон, достатньо зареєструвати плагін і налаштувати його секрет без змін у YAML.
 
-| ID | Секрет GitHub і локальна змінна |
+| ID та інструкції плагіна | Секрет GitHub і локальна змінна |
 | --- | --- |
-| `kyiv` | `KYIV_SOURCE` |
-| `kyiv-region` | `KYIV_REGION_SOURCE` |
-| `odesa` | `ODESA_SOURCE` |
-| `dnipro` | `DNIPRO_SOURCE` |
-| `poltava` | `POLTAVA_SOURCE` |
-| `cherkasy` | `CHERKASY_SOURCE` |
+| [`kyiv`](../plugins/regions/kyiv/README.md) | `KYIV_SOURCE` |
+| [`kyiv-region`](../plugins/regions/kyiv-region/README.md) | `KYIV_REGION_SOURCE` |
+| [`odesa`](../plugins/regions/odesa/README.md) | `ODESA_SOURCE` |
+| [`dnipro`](../plugins/regions/dnipro/README.md) | `DNIPRO_SOURCE` |
+| [`poltava`](../plugins/regions/poltava/README.md) | `POLTAVA_SOURCE` |
+| [`cherkasy`](../plugins/regions/cherkasy/README.md) | `CHERKASY_SOURCE` |
 
 За наявності окремого секрету він має пріоритет. Інакше використовується значення за початковим ID з `REGION_SOURCES_JSON`. Якщо обидва значення відсутні, завантаження для регіону пропускається. Для плагінів із підтримкою проксі можна додати `<PREFIX>_PROXY_URL`, зокрема `POLTAVA_PROXY_URL` для Полтавщини.
 
@@ -70,16 +92,14 @@ node --test --test-name-pattern='^region kyiv ' tests/regions.test.mjs
 
 ### Черкащина в тестовій гілці
 
-Для `CHERKASY_SOURCE` потрібна адреса українського списку новин `/media?category=news&lang=uk`. Окрема стаття не містить усієї історії змін. Плагін отримує сторінки через HTTP без запуску браузера. Реєстрація модуля сама по собі не вмикає публікацію. У тестовій гілці зберігайте JSON і PNG в тимчасовому каталозі.
-
-Плагін групує новини за датою дії графіка й застосовує їх від найстарішої до найновішої. Кожна публікація має містити всі 12 черг. Якщо бракує потрібної початкової версії, плагін відхиляє графік. Час оновлення округлюється вгору до найближчої межі півгодини. Наприклад, редакція о 09:10 змінює графік із 09:30, а попередні інтервали зберігаються. Перевірити ці випадки можна командою `node --test tests/cherkasy.test.mjs`.
+Реєстрація модуля сама по собі не вмикає публікацію. У тестовій гілці зберігайте JSON і PNG в тимчасовому каталозі. Вимоги до списку новин, порядку редакцій та меж дії оновлень наведено в [інструкції плагіна](../plugins/regions/cherkasy/README.md).
 
 ### Парсинг і API даних
 
 `parse.js` експортує синхронну функцію `parse(html, schedule)`. Вона розбирає знімок, перевіряє специфічні для регіону умови й повертає результат [API даних](../scripts/lib/schedule.js). Нижче приклад для знімка, що містить JSON із датою та словником черг.
 
 ```js
-module.exports = function parse(html, schedule) {
+export default function parse(html, schedule) {
   const { date, queues, update, message } = JSON.parse(html);
   return schedule.fromHalfHours({
     today: date,
@@ -87,45 +107,91 @@ module.exports = function parse(html, schedule) {
     update,
     attention: message,
   });
-};
+}
 ```
 
 - `today` і ключі `days` — дати `YYYY-MM-DD` за часом `Europe/Kyiv`. У кожному дні передайте словник черг, наприклад `{ '1.1': Array(48).fill('on') }` для підтвердженого постачання весь день. Від півночі кожні 30 хвилин записуйте один стан із `on`, `off`, `maybe`. Ядро додає префікс `GPV`, формує години й залишає тижневий розклад порожнім.
 - Для переліку відключень використовуйте `schedule.outageSlots([['08:00', '10:30']])`. Метод повертає 48 півгодинних станів. У прикладі п’ять інтервалів із 08:00 до 10:30 матимуть стан `off`, решта — `on`. Межі мають припадати на цілу годину чи півгодину. Кінець доби позначайте `24:00`. Передавайте `[]` лише для підтвердженого дня без відключень. Якщо графік відсутній, не підставляйте порожній список.
 - `update` — час оновлення джерела, `attention` — звичайний текст повідомлення. Коли цих значень немає, залиште їх `null` або пропустіть.
-- Якщо завтра ще немає публікації, пропустіть дату. Якщо завтрашній графік не вдалося прочитати, додайте дату до `failedDays` для відновлення з попереднього JSON. Не додавайте ту саму дату до `days`. За помилки читання обов’язкового графіка киньте `Error`. Ядро збереже попередній графік і відзначить помилку в `lastUpdateStatus`.
-- Джерела з готовими об’єктами використовують `schedule.fromEmbedded({ fact, preset, rawFact, rawPreset, attention })`. Передавайте оригінальні рядки об’єктів для сумісності `contentHash`, включно з пробілами. Під час парсингу не виконуйте код зі сторінки.
+- Якщо завтра ще немає публікації, пропустіть дату. Якщо завтрашній графік не вдалося прочитати, додайте дату до `failedDays` для відновлення з попереднього JSON. Не додавайте ту саму дату до `days`.
+- За помилки читання обов’язкового графіка киньте `Error`. Окремий запуск парсера збереже попередній графік і відзначить помилку в `lastUpdateStatus` вихідного файлу. Під час [публікації](#публікація-регіонів) цей діагностичний запис залишиться поза комітом. Якщо попереднього JSON ще немає, [`emptySchedule(regionId)`](../scripts/parse_fact.js) створює початковий об’єкт. Прапорець `skipInitialError` дозволяє пропустити цей запис за помилки парсингу.
+- Джерела з готовими об’єктами використовують `schedule.fromEmbedded({ fact, preset, rawFact, rawPreset, attention })`. Передавайте оригінальні рядки об’єктів для сумісності `contentHash`, включно з пробілами. Для читання літералів JSON і JSON5 без виконання коду зі сторінки використовуйте `schedule.parseLiteral(text)`.
 
 ## Як додати шаблон зображення
 
-Кожен HTML-шаблон має окремий плагін і окремого агента Codex. Плагіни `full`, `emergency`, `week`, `summary` і `groups` зберігають посилання на `templates/html/` для сумісності. Один шаблон може створювати кілька файлів. Наприклад, `groups` планує окремі матриці на сьогодні й завтра.
+Створіть каталог `plugins/renderers/<id>/`. Зберігайте в ньому план `index.mjs`, розмітку `template.html`, локальні стилі, скрипти й `README.md`. Опишіть у ньому назви файлів, поведінку без даних та перевірки. Імпортуйте плагін у [реєстр рендерів](../plugins/renderers/index.mjs) і додайте до списку `renderersFor(data)`. [Спільний план](../scripts/lib/render-plan.mjs) визначає перелік PNG для генерації, перевірки кешу й публікації.
 
-Оголосіть плагін у `plugins/renderers/<id>/index.mjs`. Новий HTML-файл можна покласти поруч. Для спільної логіки використовуйте [допоміжні функції](../plugins/renderers/shared.mjs).
+| Плагін | Результат для `GPV2.1` або всіх черг | Парні `-diff.png` |
+| --- | --- | --- |
+| [`full`](../plugins/renderers/full/) | `gpv-2-1.png` | Так |
+| [`emergency`](../plugins/renderers/emergency/) | `gpv-2-1-emergency.png` | Так |
+| [`week`](../plugins/renderers/week/) | `gpv-2-1-week.png` | Ні |
+| [`summary`](../plugins/renderers/summary/) | `gpv-2-1-summary.png` | Ні |
+| [`groups`](../plugins/renderers/groups/) | `gpv-all-today.png`, `gpv-all-tomorrow.png` | Так |
+| [`bubbles`](../plugins/renderers/bubbles/) | `gpv-2-1-bubbles.png`, `gpv-2-1-bubbles-tomorrow.png` | Ні |
+
+### План і шаблон
+
+Для зображень окремих черг використовуйте [`groupRenderer`](../plugins/renderers/shared.mjs). Він перебирає ключі `GPV` у `preset.data` і бере `template.html` із каталогу за ID. Для прикладу створіть `plugins/renderers/compact/index.mjs`.
 
 ```js
-import { fileURLToPath } from 'node:url';
+import { dayInputs, groupRenderer } from '../shared.mjs';
 
-const htmlPath = fileURLToPath(new URL('./card.html', import.meta.url));
-
-export const compact = {
-  id: 'compact',
-  plan(data) {
-    if (!data.fact) return [];
-    return [{ htmlPath, file: 'compact-today.png', readySelectors: ['#card'] }];
-  },
-};
+export const compact = groupRenderer({ id: 'compact', inputs: dayInputs });
 ```
 
-Імпортуйте плагін у [реєстр рендерів](../plugins/renderers/index.mjs) і додайте його до списку, який повертає `renderersFor(data)` для потрібних регіонів. [Спільний план](../scripts/lib/render-plan.mjs) визначає перелік PNG для генерації, перевірки кешу й публікації.
+Для `GPV2.1` план міститиме `gpv-2-1-compact.png`. Параметр `suffix` змінює стандартне закінчення `-compact`, а `includeTomorrow: true` додає файл `gpv-2-1-compact-tomorrow.png` із `dayArg: 'tomorrow'`, як у [`bubbles`](../plugins/renderers/bubbles/index.mjs).
 
-- `file` — унікальна назва PNG без каталогу, з малими латинськими літерами, цифрами й дефісами.
-- Шаблон отримує `window.__SCHEDULE__`, за наявності `gpvKey` — `window.__GPV_KEY__`, а для режиму підсвічування — `window.__SCHEDULE_DIFF__`, якщо є дані змін. Параметри URL — `theme`, за потреби `day` із `dayArg` та `diff=1`.
-- За замовчуванням ядро знімає `.container` і чекає на `data-schedule-ready="true"` у знайдених елементів `#matrix`, `#today` чи `.summary-card`. Для іншої розмітки задайте `containerSelector` і `readySelectors`. У прикладі елемент `#card` має виставити атрибут після побудови вмісту, зокрема для стану без даних.
-- Зміна лише HTML або CSS не змінює хеші графіка. Для оновлення наявних PNG під час публікації використовуйте `force_render` у workflow.
+Для власного плану експортуйте об’єкт із `id` та методом `plan(data)`, як у [`groups`](../plugins/renderers/groups/index.mjs). Метод повертає масив завдань. У кожному задайте `htmlPath: templatePath(id)` для абсолютного шляху до HTML у проєкті й унікальну назву `file` без каталогу. Використовуйте малі латинські літери, цифри, дефіси й розширення `.png`. За потреби передайте `gpvKey`, `dayArg`, `containerSelector` і `readySelectors`.
+
+### Дані в браузері та готовність
+
+Завантажуйте скрипти через `<script type="module">` або `<script type="module" src="./render.js"></script>`. Ось мінімальний `compact/template.html`, що показує номер черги й повноту даних.
+
+```html
+<!doctype html>
+<html lang="uk">
+<meta charset="utf-8">
+<title>Дані черги</title>
+<main class="container" data-schedule-root></main>
+<script type="module">
+  import { loadDay } from '../shared/schedule.mjs';
+
+  const { group, hours, status } = await loadDay();
+  const known = hours.filter(state => state !== 'unknown').length;
+  const card = document.querySelector('[data-schedule-root]');
+  const label = status === 'missing' ? 'Дані графіка відсутні' : `Відомо годин: ${known}/24`;
+  card.textContent = `Черга ${group} · ${label}`;
+  card.dataset.scheduleReady = 'true';
+</script>
+</html>
+```
+
+[Спільний модуль даних](../plugins/renderers/shared/schedule.mjs) надає дві асинхронні функції.
+
+- `loadSchedule()` повертає `{ data, gpvKey, day, region, theme }`. Ядро передає JSON через `window.__SCHEDULE__`, а вибрану чергу через `window.__GPV_KEY__`. Параметри URL задають `theme` і `day`. Для попереднього перегляду через локальний HTTP-сервер без цих глобальних змінних можна задати `?region=kyiv&gpv=GPV45.1&day=tomorrow`.
+- `loadDay()` повертає `{ region, group, epoch, hours, theme, status }` для однієї черги. `theme` береться з параметра URL. Завтра визначається за наступною календарною датою в `Europe/Kyiv`. Масив `hours` містить 24 стани від 00:00 до 23:00. Пропущена, повторена чи некоректна година має стан `unknown`.
+
+Коли для вибраної дати й черги графік відсутній або порожній, `status` дорівнює `missing`. Якщо записи є, але хоча б одна година невідома, це `partial`. Усі 24 відомі стани дають `complete`. Такий графік може містити можливі відключення. Відсутність самого `preset` спричиняє помилку завантаження.
+
+У [спільному каталозі](../plugins/renderers/shared/) зберігаються [таблиці](../plugins/renderers/shared/tables.mjs), [заголовки](../plugins/renderers/shared/header.mjs), [стилі](../plugins/renderers/shared/schedule-shared.css) та [піктограми](../plugins/renderers/shared/icons/). Специфічну для `groups`, `summary` й `bubbles` логіку містить `render.js` у відповідному каталозі.
+
+За замовчуванням [рендер](../scripts/lib/renderer.mjs) знімає `.container` і чекає на `data-schedule-ready="true"` для кожного знайденого селектора з `#matrix`, `#today`, `.summary-card`, `[data-schedule-root]`. Потрібен принаймні один збіг. Виставляйте атрибут після побудови вмісту, зокрема й повідомлення про відсутність графіка. Для `bubbles` явний селектор `#bubbles` у плані й стандартний `[data-schedule-root]` в одиночному CLI позначають той самий елемент.
+
+### Коли оновлювати PNG
+
+Кожне завдання у [плані](../scripts/lib/render-plan.mjs) отримує функцію `renderer.inputs(data, job, diff)`, а його варіант — `overlay.inputs(data, job, diff)`. Ці чисті функції повертають значення, від яких залежить вигляд конкретного PNG. [`changedJobs`](../scripts/lib/render-changes.mjs) порівнює їх із відповідними значеннями з останньої публікації, включно з вкладеними полями. Якщо планувальник відбирає файли для оновлення, то за відсутності `inputs` він завжди включає відповідний PNG.
+
+Якщо немає попереднього графіка або не вдалося підтвердити відповідність опублікованих PNG його хешам, потрібне повне оновлення. За узгодженого [стану рендера](../scripts/lib/render-state.mjs) відновіть відсутні та порожні файли й оновіть лише ті, на які вплинули зміни.
+
+- Для `bubbles` і наведеного вище `compact` використовуйте `dayInputs` зі спільного модуля. Він вибирає дані конкретної черги й дати. Зміна лише на завтра не потребує нової картки на сьогодні.
+- Якщо шаблон показує час оновлення чи отримання даних у заголовку, врахуйте його в `inputs`. Той самий час може бути видимим у багатьох таблицях регіону.
+- Зміна базового зображення оновлює його варіанти. Коли змінився лише шар, достатньо оновити відповідний варіант. Якщо всі залежності збігаються, залиште наявний PNG без змін.
+- Для змін HTML, стилів чи скриптів без зміни даних і назв файлів використовуйте `force_render: true` під час запуску workflow. Перевірка повноти комплекту для кожного регіону діє й у цьому режимі.
 
 ### Підсвічування змін
 
-Окремий [плагін `diff`](../plugins/renderers/diff/index.mjs) додає варіанти з підсвічуванням до вибраних шаблонів. Задайте їхні ID у `overlaysFor(data)` у реєстрі. Базові завдання описують лише звичайні PNG.
+Окремий [плагін `diff`](../plugins/renderers/diff/index.mjs) додає варіанти з підсвічуванням до вибраних шаблонів. Задайте їхні ID у `overlaysFor(data)` у реєстрі. Базові завдання описують лише звичайні PNG. За наявності змін плагін передає їх у `window.__SCHEDULE_DIFF__` і додає `diff=1` до URL варіанта.
 
 ```js
 export function overlaysFor(data) {
@@ -133,9 +199,9 @@ export function overlaysFor(data) {
 }
 ```
 
-Плагін повертає об’єкт із `id`, `targets` та методом `variant(job)`, який задає назву парного файла й параметри відображення. Коли для вибраної черги й дати немає змін, `-diff.png` збігається зі звичайним PNG.
+Плагін повертає об’єкт із `id`, `targets`, функцією `inputs` для відбору залежностей та методом `variant(job)`, який задає назву парного файла й параметри відображення. Коли для вибраної черги й дати немає змін, `-diff.png` збігається зі звичайним PNG.
 
-Для нового табличного шаблону викликайте `window.ScheduleOverlay?.cell(td, { epoch, group, start })` для кожної відомої комірки й `window.ScheduleOverlay?.legend(table)` після побудови таблиці. Тут `epoch` — початок доби в секундах Unix, `group` — ключ черги, а `start` — хвилини від півночі. Позначки й стилі належать плагіну `diff` у файлах `draw.js` та `draw.css`.
+Функція [`renderTable`](../plugins/renderers/shared/tables.mjs) підключає підсвічування для рядків із датами. Якщо будуєте таблицю самостійно, викликайте `window.ScheduleOverlay?.cell(td, { epoch, group, start })` для кожної відомої комірки й `window.ScheduleOverlay?.legend(table)` після побудови таблиці. Тут `epoch` — початок доби в секундах Unix, `group` — ключ черги, а `start` — хвилини від півночі. Позначки й стилі належать плагіну `diff` у файлах `draw.js` та `draw.css`.
 
 Перевірте конфігурацію без запису файлів. Наприклад, `renderPlan(data, renderersFor(data), [])` планує лише базові PNG, а `renderPlan(data, renderersFor(data), [diff({ targets: ['groups'] })])` додає парні файли лише до матриць. Для перевірки плану запустіть `node --test tests/render-plan.test.mjs tests/render-state.test.mjs`.
 
@@ -147,11 +213,18 @@ export function overlaysFor(data) {
 
 ## Локальна перевірка без публікації
 
+Ці тести перевіряють порівняння знімків, вибір PNG та публікацію частини регіонів. [Тест публікації](../tests/atomic-publication.test.mjs) створює тимчасовий локальний Git-репозиторій та пошкоджує один PNG після рендеру.
+
+```sh
+node --test tests/snapshot.test.mjs tests/render-changes.test.mjs tests/atomic-publication.test.mjs
+```
+
 Після [встановлення залежностей](../CONTRIBUTING.md) виконайте з кореня репозиторію. У прикладі парсер читає тестовий знімок з відсутнім графіком після півночі, рендер створює один PNG.
 
 ```sh
 work="$(mktemp -d)"
-node -e 'const {fact, preset} = require("./tests/fixtures/kyiv-midnight.json");
+node --input-type=module -e 'import { readFile } from "node:fs/promises";
+  const { fact, preset } = JSON.parse(await readFile("tests/fixtures/kyiv-midnight.json", "utf8"));
   console.log("DisconSchedule.fact = " + JSON.stringify(fact) +
     "; DisconSchedule.preset = " + JSON.stringify(preset) + ";")' > "$work/source.html"
 node scripts/parse_fact.js --region kyiv --in "$work/source.html" --out "$work/kyiv.json" --pretty

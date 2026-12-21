@@ -1,3 +1,6 @@
-import { groupRenderer } from '../shared.mjs';
+import { groupRenderer, tableInputs, weeklyRows } from '../shared.mjs';
 
-export const week = groupRenderer({ id: 'week', template: 'week-template', suffix: '-week' });
+export const week = groupRenderer({
+  id: 'week',
+  inputs: (data, job) => [tableInputs(data, job), weeklyRows(data, job)],
+});

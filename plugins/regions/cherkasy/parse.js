@@ -1,4 +1,4 @@
-const { forDate } = require('./source');
+import { forDate } from './source.js';
 
 function publication(article) {
   const { date, title, updated, rows } = article;
@@ -38,7 +38,7 @@ function parseDay(articles, schedule) {
   return { queues, latest: posts.at(-1) };
 }
 
-module.exports = function parse(snapshot, schedule) {
+export default function parse(snapshot, schedule) {
   const { dates: [today, tomorrow], articles } = JSON.parse(snapshot);
   if (Date.parse(tomorrow) - Date.parse(today) !== 86400000) throw new Error('Invalid snapshot dates');
   const current = parseDay(articles.filter(item => item.date === today), schedule);
@@ -57,4 +57,4 @@ module.exports = function parse(snapshot, schedule) {
     }
   }
   return schedule.fromHalfHours({ today, days, update: latest.updated, failedDays });
-};
+}

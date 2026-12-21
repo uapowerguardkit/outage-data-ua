@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { renderersFor, overlaysFor } from '../plugins/renderers/index.mjs';
+import { bubbles } from '../plugins/renderers/bubbles/index.mjs';
 import { diff } from '../plugins/renderers/diff/index.mjs';
 import { full } from '../plugins/renderers/full/index.mjs';
 import { week } from '../plugins/renderers/week/index.mjs';
@@ -12,21 +14,36 @@ import { expectedImages } from '../scripts/lib/render-state.mjs';
 const schedule = { regionId: 'kyiv', preset: { data: { 'GPV45.1': {}, other: {} } } };
 const htmlPath = fileURLToPath(new URL('./fixtures/render-card.html', import.meta.url));
 
-test('default plugins preserve templates, groups, days and public PNG names', () => {
+test('default plugins use local templates and preserve groups, days and public PNG names', () => {
   const { jobs, files } = renderPlan(schedule);
+  const template = id => fileURLToPath(new URL(`../plugins/renderers/${id}/template.html`, import.meta.url));
+  for (const job of jobs) assert.ok(existsSync(job.htmlPath), job.htmlPath);
   assert.deepEqual(jobs.map(job => [
-    path.basename(job.htmlPath), job.file, job.variants.map(v => v.file), job.gpvKey, job.dayArg,
+    job.htmlPath, job.file, job.variants.map(v => v.file), job.gpvKey, job.dayArg,
   ]), [
-    ['full-template.html', 'gpv-45-1.png', ['gpv-45-1-diff.png'], 'GPV45.1', undefined],
-    ['emergency-template.html', 'gpv-45-1-emergency.png', ['gpv-45-1-emergency-diff.png'], 'GPV45.1', undefined],
-    ['week-template.html', 'gpv-45-1-week.png', [], 'GPV45.1', undefined],
-    ['summary-item.html', 'gpv-45-1-summary.png', [], 'GPV45.1', undefined],
-    ['groups-template.html', 'gpv-all-today.png', ['gpv-all-today-diff.png'], undefined, undefined],
-    ['groups-template.html', 'gpv-all-tomorrow.png', ['gpv-all-tomorrow-diff.png'], undefined, 'tomorrow'],
+    [template('full'), 'gpv-45-1.png', ['gpv-45-1-diff.png'], 'GPV45.1', undefined],
+    [template('emergency'), 'gpv-45-1-emergency.png', ['gpv-45-1-emergency-diff.png'], 'GPV45.1', undefined],
+    [template('week'), 'gpv-45-1-week.png', [], 'GPV45.1', undefined],
+    [template('summary'), 'gpv-45-1-summary.png', [], 'GPV45.1', undefined],
+    [template('groups'), 'gpv-all-today.png', ['gpv-all-today-diff.png'], undefined, undefined],
+    [template('groups'), 'gpv-all-tomorrow.png', ['gpv-all-tomorrow-diff.png'], undefined, 'tomorrow'],
+    [template('bubbles'), 'gpv-45-1-bubbles.png', [], 'GPV45.1', undefined],
+    [template('bubbles'), 'gpv-45-1-bubbles-tomorrow.png', [], 'GPV45.1', 'tomorrow'],
   ]);
   assert.deepEqual(files, jobs.flatMap(job => [job.file, ...job.variants.map(v => v.file)]));
   assert.deepEqual(expectedImages(schedule), files);
   assert.deepEqual(renderPlan({ preset: { data: { other: {} } } }), { jobs: [], files: [] });
+});
+
+test('bubbles plans both days independently for each group even before schedules arrive', () => {
+  const data = { preset: { data: { 'GPV1001.2': {}, 'GPV2.1': {}, other: {} } } };
+  const { jobs, files } = renderPlan(data, [bubbles]);
+  assert.deepEqual(files, [
+    'gpv-2-1-bubbles.png', 'gpv-2-1-bubbles-tomorrow.png',
+    'gpv-1001-2-bubbles.png', 'gpv-1001-2-bubbles-tomorrow.png',
+  ]);
+  assert.deepEqual(jobs.map(job => job.gpvKey), ['GPV2.1', 'GPV2.1', 'GPV1001.2', 'GPV1001.2']);
+  for (const job of jobs) assert.deepEqual(job.readySelectors, ['#bubbles']);
 });
 
 test('one template can run independently with or without its configured overlays', () => {

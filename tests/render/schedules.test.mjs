@@ -40,9 +40,9 @@ async function view(template, data, check, day = 'today', diff) {
       window.__SCHEDULE_DIFF__ = diff;
     }, { data, gpv, diff });
     if (diff) await page.addInitScript({ path: path.join(root, 'plugins/renderers/diff/draw.js') });
-    await page.goto(`${baseURL}/templates/html/${template}?day=${day}`);
+    await page.goto(`${baseURL}/plugins/renderers/${template}/template.html?day=${day}`);
     if (diff) await page.addStyleTag({ path: path.join(root, 'plugins/renderers/diff/draw.css') });
-    const selector = template === 'summary-item.html' ? '.summary-card' : template === 'groups-template.html' || template === 'week-template.html' ? '#matrix' : '#today';
+    const selector = template === 'summary' ? '.summary-card' : template === 'groups' || template === 'week' ? '#matrix' : '#today';
     await page.waitForSelector(`${selector}[data-schedule-ready="true"]`, { timeout: 3000 });
     assert.deepEqual(errors, []);
     await check(page);
@@ -52,7 +52,7 @@ async function view(template, data, check, day = 'today', diff) {
 }
 
 test('incident snapshot shows missing data and separates source and received timestamps', async () => {
-  await view('emergency-template.html', incident, async page => {
+  await view('emergency', incident, async page => {
     assert.equal(await page.locator('#today tbody tr th').first().textContent(), '30 жовтня');
     assert.equal(await page.locator('.schedule-missing').textContent(), 'Дані графіка відсутні');
     assert.equal(await page.locator('#today tbody td').count(), 0);
@@ -67,11 +67,11 @@ test('missing variants never imply uninterrupted power in emergency or summary',
   for (const [i, data] of variants.entries()) {
     await t.test(`variant ${i + 1}`, async () => {
       const fixture = { ...incident, fact: { ...incident.fact, data } };
-      await view('emergency-template.html', fixture, async page => {
+      await view('emergency', fixture, async page => {
         assert.equal(await page.locator('#today tbody tr').count(), 1);
         assert.equal(await page.locator('.schedule-missing').count(), 1);
       });
-      await view('summary-item.html', fixture, async page => {
+      await view('summary', fixture, async page => {
         assert.equal(await page.locator('.summary-status').textContent(), 'Дані графіка відсутні');
         assert.equal(await page.locator('.badge-unknown').textContent(), '?');
         assert.equal(await page.locator('.badge-on, .badge-off').count(), 0);
@@ -85,12 +85,12 @@ test('partial or invalid slots stay unknown rather than white or ON', async t =>
     await t.test(String(value), async () => {
       const schedule = allYes();
       if (value === undefined) delete schedule['12']; else schedule['12'] = value;
-      await view('emergency-template.html', withSchedule(schedule), async page => {
+      await view('emergency', withSchedule(schedule), async page => {
         assert.equal(await page.locator('td.state-unknown').textContent(), '?');
         assert.equal(await page.locator('td.state-yes').count(), 23);
         assert.equal(await page.locator('.legend-unknown').count(), 1);
       });
-      await view('summary-item.html', withSchedule(schedule), async page => {
+      await view('summary', withSchedule(schedule), async page => {
         assert.equal(await page.locator('.summary-status').textContent(), 'Дані графіка неповні');
         assert.equal(await page.locator('.badge-unknown').textContent(), '?');
       });
@@ -98,8 +98,22 @@ test('partial or invalid slots stay unknown rather than white or ON', async t =>
   }
 });
 
+test('a missing or duplicate time column cannot hide an outage in the summary', async () => {
+  for (const duplicate of [false, true]) {
+    const fixture = withSchedule({ ...allYes(), 24: 'no' });
+    const time_zone = { ...incident.preset.time_zone };
+    if (duplicate) time_zone[24] = time_zone[23];
+    else delete time_zone[24];
+    fixture.preset = { ...incident.preset, time_zone };
+    await view('summary', fixture, async page => {
+      assert.equal(await page.textContent('.summary-status'), 'Дані графіка неповні');
+      assert.equal(await page.locator('.badge-on').count(), 0);
+    });
+  }
+});
+
 test('24 explicit yes slots still produce ON all day', async () => {
-  await view('summary-item.html', withSchedule(allYes()), async page => {
+  await view('summary', withSchedule(allYes()), async page => {
     assert.equal(await page.locator('.badge-on').textContent(), 'ON');
     assert.equal(await page.locator('.summary-status').textContent(), 'світло буде весь день');
     assert.equal(await page.locator('.summary-intervals > div').count(), 0);
@@ -109,7 +123,7 @@ test('24 explicit yes slots still produce ON all day', async () => {
 test('all-groups matrix includes missing groups from a partially published day', async () => {
   const fixture = withSchedule(allYes());
   fixture.preset = { ...incident.preset, data: { ...incident.preset.data, 'GPV46.1': incident.preset.data[gpv] } };
-  await view('groups-template.html', fixture, async page => {
+  await view('groups', fixture, async page => {
     assert.equal(await page.locator('#matrix tbody tr').count(), 2);
     assert.equal(await page.locator('td.state-yes').count(), 24);
     assert.match(await page.locator('tr[data-schedule-status="missing"]').textContent(), /46\.1.*Дані графіка відсутні/);
@@ -119,12 +133,12 @@ test('all-groups matrix includes missing groups from a partially published day',
 test('known outage slots preserve icons and half-hour intervals', async () => {
   const schedule = { ...allYes(), '12': 'no', '13': 'first', '19': 'second', '22': 'mfirst', '24': 'msecond' };
   const fixture = withSchedule(schedule);
-  await view('emergency-template.html', fixture, async page => {
+  await view('emergency', fixture, async page => {
     assert.equal(await page.locator('#today tbody td').count(), 24);
     assert.equal(await page.locator('#today tbody img').count(), 5);
     assert.equal(await page.locator('td.state-unknown').count(), 0);
   });
-  await view('summary-item.html', fixture, async page => {
+  await view('summary', fixture, async page => {
     assert.equal(await page.locator('.badge-off').textContent(), 'OFF');
     assert.deepEqual(await page.locator('.summary-intervals > div').allTextContents(), [
       'з 11:00 до 12:30', 'з 18:30 до 19:00', 'з 21:00 до 21:30', 'з 23:30 до 24:00',
@@ -136,12 +150,12 @@ test('tomorrow never falls back to today, yesterday, or a later available day', 
   const fixture = withSchedule(allYes());
   fixture.fact.data[today - 86400] = { [gpv]: allYes() };
   fixture.fact.data[today + 2 * 86400] = { [gpv]: allYes() };
-  await view('groups-template.html', fixture, async page => {
+  await view('groups', fixture, async page => {
     assert.match(await page.locator('h1').textContent(), /31 жовтня/);
     assert.match(await page.locator('.schedule-missing').textContent(), /31 жовтня/);
     assert.equal(await page.locator('tbody td').count(), 0);
   }, 'tomorrow');
-  await view('emergency-template.html', fixture, async page => {
+  await view('emergency', fixture, async page => {
     assert.equal(await page.locator('#today tbody tr').count(), 1);
     assert.equal(await page.locator('#today tbody tr th').first().textContent(), '30 жовтня');
   });
@@ -157,11 +171,11 @@ test('tomorrow follows Kyiv calendar across DST and year boundaries', async t =>
       const epoch = Date.parse(from) / 1000;
       const next = Date.parse(to) / 1000;
       const fixture = { ...incident, fact: { ...incident.fact, today: epoch, data: { [next]: { [gpv]: allYes() } } } };
-      await view('groups-template.html', fixture, async page => {
+      await view('groups', fixture, async page => {
         assert.match(await page.locator('h1').textContent(), new RegExp(label));
         assert.equal(await page.locator('td.state-yes').count(), 24);
       }, 'tomorrow');
-      await view('emergency-template.html', fixture, async page => {
+      await view('emergency', fixture, async page => {
         assert.equal(await page.locator('#today tbody tr').count(), 2);
         assert.equal(await page.locator('#today tbody tr:last-child th').textContent(), label);
       });
@@ -170,7 +184,7 @@ test('tomorrow follows Kyiv calendar across DST and year boundaries', async t =>
 });
 
 test('full and week templates report completed rendering', async () => {
-  for (const template of ['full-template.html', 'week-template.html']) {
+  for (const template of ['full', 'week']) {
     await view(template, incident, async page => {
       assert.equal(await page.locator('#matrix[data-schedule-ready="true"]').count(), 1);
     });
@@ -180,7 +194,7 @@ test('full and week templates report completed rendering', async () => {
 test('unavailable weekly schedule is reported instead of looking like power on', async () => {
   const week = Object.fromEntries(Object.keys(incident.preset.days).map(d => [d, {}]));
   const fixture = { ...incident, preset: { ...incident.preset, data: { [gpv]: week } } };
-  for (const template of ['full-template.html', 'week-template.html']) {
+  for (const template of ['full', 'week']) {
     await view(template, fixture, async page => {
       assert.equal(await page.locator('#matrix tbody tr').count(), 7);
       assert.equal(await page.locator('#matrix .schedule-missing').count(), 7);
@@ -201,7 +215,7 @@ test('original daily templates mark the correct halves and keep dates separate',
     '+Додано відключення', '−Відключення скасовано',
   ]);
 
-  for (const template of ['full-template.html', 'emergency-template.html']) {
+  for (const template of ['full', 'emergency']) {
     await view(template, current, async page => {
       const [firstDay, nextDay] = await page.locator('#today tbody tr').all();
       const cell = firstDay.locator('td').first();
@@ -220,11 +234,11 @@ test('original daily templates mark the correct halves and keep dates separate',
     }, 'today', diff);
   }
 
-  await view('groups-template.html', current, async page => {
+  await view('groups', current, async page => {
     assert.equal(await page.locator('.schedule-change').count(), 2);
     await assertLegend(page);
   }, 'today', diff);
-  await view('groups-template.html', current, async page => {
+  await view('groups', current, async page => {
     assert.equal(await page.locator('.schedule-change.change-removed[data-half="whole"]').count(), 1);
     assert.equal(await page.locator('.schedule-change.change-added').count(), 0);
   }, 'tomorrow', diff);
@@ -241,33 +255,33 @@ test('daily PNG pairs keep highlights in the diff file and reuse the plain PNG w
   async function render(template, name, { pair = false, ...options } = {}) {
     const outPath = path.join(dir, `${name}.png`);
     const diffOutPath = pair ? path.join(dir, `${name}-diff.png`) : undefined;
-    await renderPage({ browser, baseURL, projectRoot: root, htmlPath: path.join(root, 'templates/html', template),
+    await renderPage({ browser, baseURL, projectRoot: root, htmlPath: path.join(root, 'plugins/renderers', template, 'template.html'),
       jsonPath, outPath, variants: pair ? [{ file: path.basename(diffOutPath), prepare: prepareDiff }] : [], theme: 'light', deviceScaleFactor: 1, ...options });
     return pair ? Promise.all([readFile(outPath), readFile(diffOutPath)]) : readFile(outPath);
   }
-  const [dailyPlain, dailyDiff] = await render('emergency-template.html', 'daily', { pair: true, gpvKey: gpv });
+  const [dailyPlain, dailyDiff] = await render('emergency', 'daily', { pair: true, gpvKey: gpv });
   assert.ok(!sameRendering(dailyDiff, dailyPlain), 'daily highlights should be visible');
-  const explicit = await render('emergency-template.html', 'daily-explicit', { prepare: prepareDiff, gpvKey: gpv });
+  const explicit = await render('emergency', 'daily-explicit', { prepare: prepareDiff, gpvKey: gpv });
   assert.ok(sameRendering(explicit, dailyDiff), 'explicit highlights should match the diff PNG');
-  const [groupsPlain, groupsDiff] = await render('groups-template.html', 'groups-today', { pair: true });
+  const [groupsPlain, groupsDiff] = await render('groups', 'groups-today', { pair: true });
   assert.ok(!sameRendering(groupsDiff, groupsPlain), 'group highlights should be visible');
-  const [tomorrowPlain, tomorrowDiff] = await render('groups-template.html', 'groups-tomorrow', { pair: true, dayArg: 'tomorrow' });
+  const [tomorrowPlain, tomorrowDiff] = await render('groups', 'groups-tomorrow', { pair: true, dayArg: 'tomorrow' });
   assert.deepEqual(tomorrowDiff, tomorrowPlain);
-  const summaryWith = await render('summary-item.html', 'summary-with', { prepare: prepareDiff, gpvKey: gpv });
+  const summaryWith = await render('summary', 'summary-with', { prepare: prepareDiff, gpvKey: gpv });
   await rm(diffFile);
-  const [emptyPlain, emptyDiff] = await render('emergency-template.html', 'daily-empty', { pair: true, gpvKey: gpv });
+  const [emptyPlain, emptyDiff] = await render('emergency', 'daily-empty', { pair: true, gpvKey: gpv });
   assert.ok(sameRendering(emptyPlain, dailyPlain), 'plain PNG should ignore the diff file');
   assert.deepEqual(emptyDiff, emptyPlain);
-  const summaryWithout = await render('summary-item.html', 'summary-without', { gpvKey: gpv });
+  const summaryWithout = await render('summary', 'summary-without', { gpvKey: gpv });
   assert.ok(sameRendering(summaryWithout, summaryWith), 'summary should ignore the diff file');
 });
 
 test('PNG renderer accepts explicit empty states and rejects uninitialized summary markup', async () => {
   const dir = await mkdtemp(path.join(tmpdir(), 'outage-render-'));
   try {
-    for (const template of ['emergency-template.html', 'full-template.html', 'groups-template.html', 'summary-item.html']) {
+    for (const template of ['emergency', 'full', 'groups', 'summary']) {
       const outPath = path.join(dir, template + '.png');
-      const size = await renderPage({ browser, baseURL, projectRoot: root, htmlPath: path.join(root, 'templates/html', template),
+      const size = await renderPage({ browser, baseURL, projectRoot: root, htmlPath: path.join(root, 'plugins/renderers', template, 'template.html'),
         jsonPath: path.join(root, 'tests/fixtures/kyiv-midnight.json'), gpvKey: gpv, outPath, theme: 'light', deviceScaleFactor: 1 });
       assert.ok(size.width > 0 && size.height > 0);
       assert.ok((await stat(outPath)).size > 0);
@@ -275,7 +289,7 @@ test('PNG renderer accepts explicit empty states and rejects uninitialized summa
     const invalidPath = path.join(dir, 'invalid.json');
     await writeFile(invalidPath, JSON.stringify({ ...incident, preset: null }));
     await assert.rejects(renderPage({ browser, baseURL, projectRoot: root,
-      htmlPath: path.join(root, 'templates/html/summary-item.html'), jsonPath: invalidPath,
+      htmlPath: path.join(root, 'plugins/renderers/summary/template.html'), jsonPath: invalidPath,
       gpvKey: gpv, outPath: path.join(dir, 'invalid.png'), theme: 'light', deviceScaleFactor: 1, timeoutMs: 200 }), /Timeout/);
   } finally {
     await rm(dir, { recursive: true, force: true });

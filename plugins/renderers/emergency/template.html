@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Графік можливих відключень — Аварійні (сьогодні/завтра)</title>
+  <link rel="stylesheet" href="../shared/schedule-shared.css">
+</head>
+<body>
+  <div class="container">
+    <h1>Графік відключень:</h1>
+    <p class="muted" id="lastUpdated"></p>
+    <div class="panel table-wrap">
+      <table id="today"></table>
+    </div>
+    <div class="legend" aria-label="Легенда">
+      <div class="legend-item"><span class="legend-box state-yes" title="Світло є"></span> Світло є</div>
+      <div class="legend-item"><span class="legend-box state-no" title="Світла нема"><img class="cell-icon" src="../shared/icons/no.svg" width="20" height="20" alt="" aria-hidden="true"></span> Світла нема</div>
+      <div class="legend-item"><span class="legend-box state-mfirst" title="Світла можливо не буде перші 30 хв"><img class="cell-icon" src="../shared/icons/nfirst.svg" width="20" height="20" alt="" aria-hidden="true"></span> Перші 30 хв.</div>
+      <div class="legend-item"><span class="legend-box state-msecond" title="Світла можливо не буде другі 30 хв"><img class="cell-icon" src="../shared/icons/nsecond.svg" width="20" height="20" alt="" aria-hidden="true"></span> Другі 30 хв.</div>
+    </div>
+  </div>
+  <script type="module">
+    import { loadSchedule } from '../shared/schedule.mjs';
+    import { renderHeader } from '../shared/header.mjs';
+    import { renderDaily } from '../shared/tables.mjs';
+
+    const input = await loadSchedule();
+    renderHeader(input);
+    renderDaily(input);
+  </script>
+</body>
+</html>

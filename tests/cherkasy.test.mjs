@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import region from '../plugins/regions/cherkasy/index.js';
-import schedule from '../scripts/lib/schedule.js';
+import * as schedule from '../scripts/lib/schedule.js';
 
 const dates = ['2026-12-21', '2026-12-22'];
 const today = Date.parse('2026-12-20T22:00:00Z') / 1000;

@@ -12,6 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startStaticServer, createBrowser, renderPage } from './lib/renderer.mjs';
 import { renderPlan } from './lib/render-plan.mjs';
+import { regionUpdate } from './lib/render-update.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(__dirname, '..');
@@ -36,7 +37,8 @@ const onlyRegion = args.region || null; // regionId or file stem
 // Support passing a comma-separated list of specific JSON files to process
 const specificFiles = args.files ? args.files.split(',').map(f => f.trim()).filter(Boolean) : null;
 
-const dataDir = path.resolve(projectRoot, args['data-dir'] || 'data');
+const staged = process.env.CANDIDATE_DATA_DIR;
+const dataDir = path.resolve(projectRoot, args['data-dir'] || staged || 'data');
 const imagesDir = path.resolve(projectRoot, args['output-dir'] || 'images');
 const concurrency = 10;
 const maxQuality = args.max === true || String(args.quality || '').toLowerCase() === 'max';
@@ -69,7 +71,9 @@ async function collectTasks() {
     if (onlyRegion && onlyRegion !== regionId && onlyRegion !== fileStem) continue;
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(regionId)) throw new Error(`Invalid region: ${regionId}`);
 
-    const { jobs } = renderPlan(data);
+    const { jobs } = staged
+      ? await regionUpdate(regionId, { dataDir, previousDir: 'data', force: process.env.FORCE_RENDER === 'true' })
+      : renderPlan(data);
     if (!jobs.length) {
       console.warn(`[WARN] No render jobs for ${jsonPath} — skipping`);
       continue;
@@ -81,6 +85,7 @@ async function collectTasks() {
       tasks.push({
         ...options, jsonPath,
         outPath: path.join(outDir, file),
+        previousBase: path.resolve(projectRoot, 'images', regionId, file),
       });
     }
   }

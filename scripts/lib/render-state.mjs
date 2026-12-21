@@ -8,7 +8,7 @@ export function expectedImages(data) {
   return renderPlan(data).files;
 }
 
-async function hasCompleteImages(dir, files) {
+export async function missingImages(dir, files) {
   const results = await Promise.all(files.map(async file => {
     try {
       const info = await stat(path.join(dir, file));
@@ -18,21 +18,25 @@ async function hasCompleteImages(dir, files) {
       return false;
     }
   }));
-  return files.length > 0 && results.every(Boolean);
+  return new Set(files.filter((_, index) => !results[index]));
+}
+
+export async function matchesState(dir, contentHash, diffHash) {
+  try {
+    const state = JSON.parse(await readFile(path.join(dir, renderStateFile), 'utf8'));
+    return state?.contentHash === contentHash && state?.diffHash === diffHash;
+  } catch (error) {
+    if (error.code === 'ENOENT' || error instanceof SyntaxError) return false;
+    throw error;
+  }
 }
 
 export async function needsRender(dir, contentHash, files, diffHash) {
-  try {
-    const state = JSON.parse(await readFile(path.join(dir, renderStateFile), 'utf8'));
-    if (state?.contentHash !== contentHash || state?.diffHash !== diffHash) return true;
-  } catch (error) {
-    if (error.code === 'ENOENT' || error instanceof SyntaxError) return true;
-    throw error;
-  }
-  return !(await hasCompleteImages(dir, files));
+  if (!files.length || !await matchesState(dir, contentHash, diffHash)) return true;
+  return (await missingImages(dir, files)).size > 0;
 }
 
 export async function stampRender(dir, contentHash, files, diffHash) {
-  if (!(await hasCompleteImages(dir, files))) throw new Error(`Incomplete render in ${dir}`);
+  if (!files.length || (await missingImages(dir, files)).size) throw new Error(`Incomplete render in ${dir}`);
   await writeFile(path.join(dir, renderStateFile), JSON.stringify({ contentHash, diffHash }) + '\n');
 }

@@ -1,79 +1,102 @@
-import { plannedRegions, snapshotRegions } from './lib/region-config.mjs';
-import { appendFile, copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { appendFile, copyFile, mkdir, readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
-import { expectedImages, needsRender, renderStateFile, stampRender } from './lib/render-state.mjs';
-import { compareSchedules, readJsonIfPresent, scheduleDiffHash, scheduleDiffPath } from './lib/schedule-diff.mjs';
+import { plannedRegions, snapshotRegions } from './lib/region-config.mjs';
+import { matchesState, stampRender } from './lib/render-state.mjs';
+import { outputFiles, regionUpdate } from './lib/render-update.mjs';
+import { scheduleDiffPath } from './lib/schedule-diff.mjs';
 
 const {
-  REGION, GITHUB_OUTPUT, RENDER_REGIONS, RENDER_OUTPUT = 'rendered',
-  PUBLISHED_DATA_DIR, FORCE_RENDER,
+  REGION, GITHUB_OUTPUT, RENDER_OUTPUT = 'rendered', PUBLISHED_DATA_DIR,
+  CANDIDATE_DATA_DIR, FORCE_RENDER, UPDATE_REGIONS,
 } = process.env;
-const action = process.argv[2];
-const published = 'images';
-const dataDir = 'data';
+const force = FORCE_RENDER === 'true';
+const staged = {
+  dataDir: CANDIDATE_DATA_DIR, previousDir: 'data', force,
+};
 
-async function renderInput(region, publishedDataDir) {
-  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(region)) throw new Error(`Invalid region: ${region}`);
-  const file = `${region}.json`;
-  const data = JSON.parse(await readFile(path.join(dataDir, file), 'utf8'));
-  if (data.regionId && data.regionId !== region) throw new Error(`Unexpected region in ${region}.json`);
-  const contentHash = data.meta?.contentHash;
-  const files = expectedImages(data);
-  if (!data.fact || !files.length || typeof contentHash !== 'string' || !contentHash) {
-    console.warn(`[WARN] No valid render input for ${region}`);
-    return null;
-  }
-  const diffFile = scheduleDiffPath(dataDir, region);
-  const candidateDiff = await readJsonIfPresent(diffFile) ?? {};
-  let diff = candidateDiff;
-  if (publishedDataDir) {
-    const [previous, savedDiff] = await Promise.all([
-      readJsonIfPresent(path.join(publishedDataDir, file)),
-      readJsonIfPresent(scheduleDiffPath(publishedDataDir, region)),
-    ]);
-    diff = compareSchedules(previous, data, savedDiff ?? {});
-    if (JSON.stringify(diff) !== JSON.stringify(candidateDiff)) {
-      await mkdir(path.dirname(diffFile), { recursive: true });
-      await writeFile(diffFile, JSON.stringify(diff) + '\n');
-    }
-  }
-  return { contentHash, files, diffHash: scheduleDiffHash(diff) };
-}
-
-if (action === '--stamp') {
-  const input = await renderInput(REGION);
-  if (!input) throw new Error(`Invalid render input for ${REGION}`);
-  await stampRender(path.join(RENDER_OUTPUT, REGION), input.contentHash, input.files, input.diffHash);
-} else if (action === '--apply') {
-  for (const region of JSON.parse(RENDER_REGIONS)) {
-    const input = await renderInput(region);
-    const source = path.join('rendered-artifacts', region);
-    if (!input || await needsRender(source, input.contentHash, input.files, input.diffHash)) {
-      console.warn(`[WARN] Keeping the previous PNGs for ${region}`);
+async function plan() {
+  const regions = CANDIDATE_DATA_DIR ? await snapshotRegions(CANDIDATE_DATA_DIR, '.json')
+    : REGION ? [REGION] : plannedRegions(process.env);
+  const renders = [];
+  const updates = [];
+  for (const region of regions) {
+    const input = await regionUpdate(region, {
+      dataDir: CANDIDATE_DATA_DIR || 'data',
+      previousDir: CANDIDATE_DATA_DIR ? 'data' : PUBLISHED_DATA_DIR, prepare: true, force,
+    });
+    if (!input) {
+      console.warn(`[WARN] No valid snapshot for ${region}. Keeping the published region.`);
       continue;
     }
-    const destination = path.join(published, region);
-    await mkdir(destination, { recursive: true });
-    for (const file of [...input.files, renderStateFile]) {
-      await copyFile(path.join(source, file), path.join(destination, file));
-    }
+    if (input.jobs.length) renders.push(region);
+    if (input.update) updates.push(region);
+    console.log(`[INFO] ${region}: ${outputFiles(input.jobs).length}/${input.files.length} PNGs to render`);
   }
+  if (GITHUB_OUTPUT) {
+    await appendFile(GITHUB_OUTPUT, `regions=${JSON.stringify(renders)}\n`);
+    if (CANDIDATE_DATA_DIR) await appendFile(GITHUB_OUTPUT, `updates=${JSON.stringify(updates)}\n`);
+  }
+}
+
+const pngHeader = Buffer.from('89504e470d0a1a0a', 'hex');
+const pngEnd = Buffer.from('0000000049454e44ae426082', 'hex');
+
+// Check the downloaded files before writing anything for this region, including its JSON.
+async function completeArtifact(source, input) {
+  if (!await matchesState(source, input.contentHash, input.diffHash)) return false;
+  for (const file of outputFiles(input.jobs)) {
+    let bytes;
+    try {
+      bytes = await readFile(path.join(source, file));
+    } catch (error) {
+      if (error.code === 'ENOENT') return false;
+      throw error;
+    }
+    if (bytes.length < 57 || !bytes.subarray(0, 8).equals(pngHeader) ||
+        !bytes.subarray(-12).equals(pngEnd)) return false;
+  }
+  return true;
+}
+
+async function apply(region) {
+  const input = await regionUpdate(region, staged);
+  if (!input?.update) return;
+  const source = path.join('rendered-artifacts', region);
+  if (input.jobs.length && !await completeArtifact(source, input)) {
+    console.warn(`[WARN] Keeping all published files for ${region}: incomplete or stale render`);
+    return;
+  }
+  await mkdir(input.published, { recursive: true });
+  for (const file of outputFiles(input.jobs)) {
+    await copyFile(path.join(source, file), path.join(input.published, file));
+  }
+  await stampRender(input.published, input.contentHash, input.files, input.diffHash);
+  await copyFile(input.candidate, path.join('data', region + '.json'));
+  const target = scheduleDiffPath('data', region);
+  try {
+    await mkdir(path.dirname(target), { recursive: true });
+    await copyFile(input.diffFile, target);
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    await rm(target, { force: true });
+  }
+  console.log(`[INFO] Verified complete snapshot for ${region}`);
+}
+
+const action = process.argv[2];
+if (!action) {
+  await plan();
 } else {
-  const regions = process.env.PLAN_FROM_SNAPSHOTS === '1'
-    ? await snapshotRegions()
-    : REGION ? [REGION] : plannedRegions(process.env);
-  const plan = [];
-  for (const region of regions) {
-    const input = await renderInput(region, PUBLISHED_DATA_DIR).catch(error => {
-      if (error.code !== 'ENOENT') throw error;
-      console.warn(`[WARN] No JSON available for ${region}`);
-      return null;
-    });
-    if (input && (FORCE_RENDER === 'true' ||
-        await needsRender(path.join(published, region), input.contentHash, input.files, input.diffHash))) {
-      plan.push(region);
-    }
+  if (!CANDIDATE_DATA_DIR || path.resolve(CANDIDATE_DATA_DIR) === path.resolve('data')) {
+    throw new Error('Set CANDIDATE_DATA_DIR to a separate staged snapshot');
   }
-  console.log(`[INFO] Render regions: ${plan.join(', ') || '(none)'}`);
-  if (GITHUB_OUTPUT) await appendFile(GITHUB_OUTPUT, `regions=${JSON.stringify(plan)}\n`);
+  if (action === '--stamp') {
+    const input = await regionUpdate(REGION, staged);
+    if (!input) throw new Error(`Invalid render input for ${REGION}`);
+    await stampRender(path.join(RENDER_OUTPUT, REGION), input.contentHash, outputFiles(input.jobs), input.diffHash);
+  } else if (action === '--apply') {
+    for (const region of JSON.parse(UPDATE_REGIONS)) await apply(region);
+  } else {
+    throw new Error(`Unknown action ${action}`);
+  }
 }

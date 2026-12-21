@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import schedule from '../scripts/lib/schedule.js';
+import { kyivDates, ukMonthNumber } from '../scripts/lib/kyiv-time.js';
+import * as schedule from '../scripts/lib/schedule.js';
 
 const today = '2026-12-14';
 const on = Array(48).fill('on');
@@ -31,6 +32,14 @@ test('summer and winter schedules use Kyiv midnight independently of the host ti
     assert.equal(fact.today, Date.parse(midnight) / 1000);
     assert.ok(fact.data[fact.today]);
   }
+});
+
+test('regional requests follow Kyiv calendar days across clock changes', () => {
+  assert.deepEqual(kyivDates(Date.parse('2026-03-28T22:30:00Z')), ['2026-03-29', '2026-03-30']);
+  assert.deepEqual(kyivDates(Date.parse('2026-10-24T21:30:00Z')), ['2026-10-25', '2026-10-26']);
+  assert.equal(ukMonthNumber('Січня'), 1);
+  assert.equal(ukMonthNumber('грудня'), 12);
+  assert.equal(ukMonthNumber('unknown'), null);
 });
 
 test('the data API rejects ambiguous or incomplete half-hour rows', () => {

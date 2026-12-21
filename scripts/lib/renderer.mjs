@@ -1,7 +1,6 @@
 import http from 'node:http';
 import { copyFile, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
-import url from 'node:url';
 
 export async function ensureExists(p) {
     try { await stat(p); } catch (e) { return false; }
@@ -17,6 +16,7 @@ export function contentTypeFor(filePath) {
         case '.json': return 'application/json; charset=utf-8';
         case '.css': return 'text/css; charset=utf-8';
         case '.png': return 'image/png';
+        case '.woff2': return 'font/woff2';
         case '.svg': return 'image/svg+xml';
         default: return 'application/octet-stream';
     }
@@ -26,7 +26,7 @@ export async function startStaticServer(rootDir) {
     const safeRoot = path.resolve(rootDir);
     const server = http.createServer(async (req, res) => {
         try {
-            const parsed = url.parse(req.url);
+            const parsed = new URL(req.url, 'http://127.0.0.1');
             let filePath = decodeURIComponent(parsed.pathname || '/');
             if (filePath === '/') {
                 filePath = '/README.md';
@@ -64,8 +64,10 @@ export async function renderPage({
     jsonPath,
     outPath,
     variants = [],
+    skipBase = false,
+    previousBase,
     prepare,
-    readySelectors = ['#matrix', '#today', '.summary-card'],
+    readySelectors = ['#matrix', '#today', '.summary-card', '[data-schedule-root]'],
     containerSelector = '.container',
     gpvKey,
     dayArg,
@@ -140,12 +142,13 @@ export async function renderPage({
             return { width: Math.round(bbox.width), height: Math.round(bbox.height) };
         }
 
-        const size = await capture(outPath, prepare && await prepare(input));
+        let size;
+        if (!skipBase) size = await capture(outPath, prepare && await prepare(input));
         for (const variant of variants) {
             const output = path.join(path.dirname(outPath), variant.file);
             const layer = await variant.prepare(input);
-            if (layer) await capture(output, layer);
-            else await copyFile(outPath, output);
+            if (layer) size = await capture(output, layer);
+            else await copyFile(skipBase ? previousBase : outPath, output);
         }
         return size;
     } finally {

@@ -1,9 +1,14 @@
-import { groupKeys, templatePath } from '../shared.mjs';
+import { groupKeys, groupRows, tableInputs, templatePath } from '../shared.mjs';
+import { dayEpoch } from '../shared/schedule.mjs';
 
-const htmlPath = templatePath('groups-template');
+const id = 'groups';
+const htmlPath = templatePath(id);
 
 export const groups = {
-  id: 'groups',
+  id,
+  inputs(data, job) {
+    return [tableInputs(data, job), groupRows(data, dayEpoch(data.fact, job.dayArg))];
+  },
   plan(data) {
     if (!groupKeys(data).length) return [];
     return [

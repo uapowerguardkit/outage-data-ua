@@ -1,7 +1,7 @@
 // Render PNG image of the schedule that visually matches our HTML design template
 // Usage examples:
 //   node scripts/render_png.mjs --json data/kyiv-region.json --gpv GPV1.2 --out images/kyiv-region/gpv-1-2.png
-//   node scripts/render_png.mjs --json data/odesa.json --gpv GPV3.1 --html templates/html/full-template.html --out images/odesa/gpv-3-1.png
+//   node scripts/render_png.mjs --json data/odesa.json --gpv GPV3.1 --html plugins/renderers/full/template.html --out images/odesa/gpv-3-1.png
 //   node scripts/render_png.mjs --diff --out images/kyiv-region/gpv-1-2-diff.png
 //   node scripts/render_png.mjs --theme dark --scale 2            # optional dark theme and higher DPR
 //   node scripts/render_png.mjs --max                             # render at maximum quality (DPR=4 unless --scale provided)
@@ -30,7 +30,7 @@ function parseArgs(argv) {
 const args = parseArgs(process.argv);
 const projectRoot = process.cwd();
 
-const htmlPath = path.resolve(args.html || 'templates/html/full-template.html');
+const htmlPath = path.resolve(args.html || 'plugins/renderers/full/template.html');
 const jsonPath = path.resolve(args.json || 'data/kyiv-region.json');
 const highlightChanges = args.diff === true;
 const defaultOut = 'images/kyiv-region/gpv-1-2.png';

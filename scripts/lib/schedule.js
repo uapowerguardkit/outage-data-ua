@@ -1,6 +1,5 @@
-const { kyivMidnightEpoch } = require('./kyiv-time');
-
-function pad2(n) { return String(n).padStart(2, '0'); }
+import JSON5 from 'json5';
+import { kyivMidnightEpoch, pad2 } from './kyiv-time.js';
 
 // Two half-hour states of one hour → common hour state.
 // `maybe` next to a definite half follows the period list published by the source (a half-hour of switching that
@@ -71,7 +70,7 @@ function groupHours(group, halves) {
 
 // One row per queue, in Kyiv wall-clock order. Missing days and failed requests are
 // deliberately distinct: only the latter are eligible for recovery from a prior run.
-function fromHalfHours({ today, days, update = null, attention = null, failedDays = [] }) {
+export function fromHalfHours({ today, days, update = null, attention = null, failedDays = [] }) {
   if (!Object.hasOwn(days, today)) throw new Error(`Missing schedule for ${today}`);
   const data = {};
   for (const [date, rows] of Object.entries(days)) {
@@ -95,8 +94,17 @@ function fromHalfHours({ today, days, update = null, attention = null, failedDay
   };
 }
 
+// Accept comments, single quotes and unquoted keys without executing page code.
+export function parseLiteral(text) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return JSON5.parse(text);
+  }
+}
+
 // Already-shaped schedules retain their original text for the published content hash.
-function fromEmbedded({ fact, preset = null, rawFact, rawPreset = '', attention = null }) {
+export function fromEmbedded({ fact, preset = null, rawFact, rawPreset = '', attention = null }) {
   if (!fact || typeof fact !== 'object' || typeof rawFact !== 'string' || typeof rawPreset !== 'string') {
     throw new Error('Invalid embedded schedule');
   }
@@ -105,7 +113,7 @@ function fromEmbedded({ fact, preset = null, rawFact, rawPreset = '', attention 
 
 // Convert a complete list of local outage intervals [start, end) into a day's slots.
 // Only an explicit empty list means uninterrupted service.
-function outageSlots(intervals) {
+export function outageSlots(intervals) {
   if (!Array.isArray(intervals)) throw new Error('Missing outage intervals');
   const slots = Array(48).fill('on');
   function slot(time) {
@@ -121,5 +129,3 @@ function outageSlots(intervals) {
   }
   return slots;
 }
-
-module.exports = { fromHalfHours, fromEmbedded, outageSlots };

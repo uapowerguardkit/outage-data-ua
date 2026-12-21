@@ -28,12 +28,12 @@ export function renderPlan(data, renderers = renderersFor(data), overlays = over
         throw new Error(`Invalid HTML template: ${htmlPath}`);
       }
       reserve(file);
-      const job = { htmlPath, file, gpvKey, dayArg, readySelectors, containerSelector };
+      const job = { htmlPath, file, gpvKey, dayArg, readySelectors, containerSelector, inputs: renderer.inputs };
       const variants = selected.map(overlay => {
         const variant = overlay.variant(job);
         reserve(variant.file);
         if (typeof variant.prepare !== 'function') throw new Error(`Missing prepare hook for ${overlay.id}`);
-        return variant;
+        return { ...variant, inputs: overlay.inputs };
       });
       jobs.push({ ...job, variants });
     }

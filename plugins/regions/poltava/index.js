@@ -1,4 +1,5 @@
-const { buildSnapshot, fetchDays } = require('./source');
+import parse from './parse.js';
+import { buildSnapshot, fetchDays } from './source.js';
 
 async function fetch({ url, proxyUrl }) {
   const snapshot = await fetchDays({ baseUrl: url, proxyUrl });
@@ -10,12 +11,12 @@ async function fetch({ url, proxyUrl }) {
   return { html, ok: true };
 }
 
-module.exports = {
+export default {
   id: 'poltava',
   affiliation: 'Полтава та обл.',
   skipInitialError: true,
   singleAttemptInBatch: true,
   usesProxy: true,
   fetch,
-  parse: require('./parse'),
+  parse,
 };

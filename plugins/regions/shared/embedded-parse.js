@@ -34,15 +34,6 @@ function extractObject(html, key) {
   throw new Error(`Unbalanced braces while extracting ${key} object`);
 }
 
-function parseObject(text) {
-  try {
-    return JSON.parse(text);
-  } catch {
-    // Accept comments, single quotes and unquoted keys without executing page code.
-    return require('json5').parse(text);
-  }
-}
-
 // Text of the «Шановні клієнти!» window (`.m-attention__text`) as plain text, one line per paragraph or line break.
 // Returns null when the page has no such block or it is empty.
 function extractAttention(html) {
@@ -74,18 +65,18 @@ function extractAttention(html) {
   return text || null;
 }
 
-module.exports = function parse(html, schedule) {
+export default function parse(html, schedule) {
   const rawFact = extractObject(html, 'fact');
-  const fact = parseObject(rawFact);
+  const fact = schedule.parseLiteral(rawFact);
   let rawPreset = '';
   let preset = null;
   try {
     rawPreset = extractObject(html, 'preset');
-    preset = parseObject(rawPreset);
-  } catch (error) {
+    preset = schedule.parseLiteral(rawPreset);
+  } catch {
     // The weekly schedule is optional. A malformed literal still contributes
     // its original bytes to the legacy hash if it was extracted successfully.
-    if (rawPreset) console.warn(`[WARN] Invalid preset: ${error.message}`);
+    if (rawPreset) console.warn('[WARN] Invalid weekly schedule');
   }
   return schedule.fromEmbedded({ fact, preset, rawFact, rawPreset, attention: extractAttention(html) });
-};
+}

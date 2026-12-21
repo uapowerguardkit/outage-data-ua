@@ -8,7 +8,7 @@ import dnipro from '../plugins/regions/dnipro/index.js';
 import odesa from '../plugins/regions/odesa/index.js';
 import poltava from '../plugins/regions/poltava/index.js';
 import { getRegion } from '../scripts/lib/regions.js';
-import schedule from '../scripts/lib/schedule.js';
+import * as schedule from '../scripts/lib/schedule.js';
 import { expectedImages } from '../scripts/lib/render-state.mjs';
 
 const today = Date.parse('2026-12-13T22:00:00Z') / 1000;
@@ -88,9 +88,12 @@ test('region cherkasy maps 12 interval rows to the public PNG plan', () => {
   const plugin = registered('cherkasy', cherkasy);
   assert.ok(!plugin.browser);
   const dates = ['2026-12-21', '2026-12-22'];
-  const rows = Array.from({ length: 12 }, (_, n) => `${1 + Math.floor(n / 2)}.${1 + n % 2} 09:30 - 12:00`);
+  const groups = Array.from({ length: 12 }, (_, n) => `${1 + Math.floor(n / 2)}.${1 + n % 2}`);
+  const rows = groups.map(group => `${group} 09:30 - 12:00`);
   const articles = [{ title: 'Графік (ГПВ) на 21 грудня', date: dates[0], updated: '20.12.2026 20:16', rows }];
   const parsed = plugin.parse(JSON.stringify({ dates, articles }), schedule);
   assert.equal(parsed.fact.data[parsed.fact.today]['GPV1.1'][10], 'second');
-  assert.equal(expectedImages({ regionId: plugin.id, ...parsed }).length, 76);
+  const files = expectedImages({ regionId: plugin.id, ...parsed });
+  assert.deepEqual(files.filter(name => /^gpv-\d+-\d+\.png$/.test(name)),
+    groups.map(group => `gpv-${group.replace('.', '-')}.png`));
 });

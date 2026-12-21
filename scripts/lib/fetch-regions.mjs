@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import regions from './regions.js';
+import * as regions from './regions.js';
 import { secretKeys } from './region-config.mjs';
 
 async function launchBrowser() {

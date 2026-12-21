@@ -12,6 +12,24 @@ import { parseFile } from '../scripts/parse_fact.js';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const incident = JSON.parse(await readFile(new URL('fixtures/kyiv-midnight.json', import.meta.url), 'utf8'));
 
+test('a missing first snapshot records an error without inventing schedule data', async t => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'outage-empty-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const input = path.join(dir, 'missing.html');
+  const output = path.join(dir, 'kyiv.json');
+  parseFile({ region: 'kyiv', input, output });
+  const { lastUpdateStatus, ...data } = JSON.parse(await readFile(output, 'utf8'));
+  assert.deepEqual(data, {
+    regionId: 'kyiv', regionAffiliation: null, lastUpdated: null,
+    fact: null, preset: null, attention: null,
+    meta: { schemaVersion: '1.0.0', contentHash: null, attentionHash: null },
+  });
+  assert.deepEqual(lastUpdateStatus, {
+    status: 'error', ok: false, code: 404, message: `Input not found: ${input}`,
+    at: new Date(lastUpdateStatus.at).toISOString(), attempt: 1,
+  });
+});
+
 test('parser preserves source facts and reports missing current-day data', async t => {
   const today = incident.fact.today;
   const cases = [
@@ -118,4 +136,19 @@ test('invalid plugin output never replaces a published schedule', async t => {
     assert.equal(lastUpdateStatus.code, 422);
     assert.deepEqual(kept, incident);
   }
+});
+
+test('strict parsing prevents a failed or missing schedule from becoming a CI artifact', async t => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'outage-strict-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const input = path.join(dir, 'snapshot.html');
+  const output = path.join(dir, 'kyiv.json');
+  const parse = () => spawnSync(process.execPath, [path.join(root, 'scripts/parse_fact.js'),
+    '--strict', '--region', 'kyiv', '--in', input, '--out', output], { encoding: 'utf8' });
+  await writeFile(input, 'Invalid response');
+  assert.equal(parse().status, 1);
+  await writeFile(input, `DisconSchedule.fact = ${JSON.stringify(incident.fact)};
+    DisconSchedule.preset = ${JSON.stringify(incident.preset)};`);
+  assert.equal(parse().status, 0);
+  assert.equal(JSON.parse(await readFile(output, 'utf8')).lastUpdateStatus.ok, true);
 });

@@ -1,3 +1,5 @@
+import parse from './embedded-parse.js';
+
 // The four regions share this page format. A region may override either hook.
 async function fetch({ context, url, minBytes }) {
   const page = await context.newPage();
@@ -15,4 +17,4 @@ async function fetch({ context, url, minBytes }) {
   }
 }
 
-module.exports = { browser: true, fetch, parse: require('./embedded-parse') };
+export default { browser: true, fetch, parse };

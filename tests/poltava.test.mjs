@@ -5,9 +5,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import poltava from '../plugins/regions/poltava/source.js';
+import * as poltava from '../plugins/regions/poltava/source.js';
 import parse from '../plugins/regions/poltava/parse.js';
-import schedule from '../scripts/lib/schedule.js';
+import * as schedule from '../scripts/lib/schedule.js';
 
 const parseSnapshot = html => parse(html, schedule);
 

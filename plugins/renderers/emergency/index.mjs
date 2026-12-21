@@ -1,3 +1,6 @@
-import { groupRenderer } from '../shared.mjs';
+import { dailyRows, groupRenderer, tableInputs } from '../shared.mjs';
 
-export const emergency = groupRenderer({ id: 'emergency', template: 'emergency-template', suffix: '-emergency' });
+export const emergency = groupRenderer({
+  id: 'emergency',
+  inputs: (data, job) => [tableInputs(data, job), dailyRows(data, job)],
+});

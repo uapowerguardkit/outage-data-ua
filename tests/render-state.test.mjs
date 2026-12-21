@@ -1,19 +1,58 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { PNG } from 'pngjs';
 import { expectedImages, needsRender, renderStateFile, stampRender } from '../scripts/lib/render-state.mjs';
 
 const planner = fileURLToPath(new URL('../scripts/plan_render.mjs', import.meta.url));
 const fixture = JSON.parse(await readFile(new URL('./fixtures/kyiv-midnight.json', import.meta.url)));
 const images = expectedImages(fixture);
 
-async function writeImages(dir, data = 'png stub') {
+function image(color) {
+  const png = new PNG({ width: 128, height: 128 });
+  png.data.fill(255);
+  png.data.fill(Buffer.from(color), 0, png.data.length / 2);
+  return PNG.sync.write(png);
+}
+
+const previousPng = image([30, 120, 60, 255]);
+const newPng = image([190, 45, 35, 255]);
+
+async function writeImages(dir, data = previousPng, files = images) {
   await mkdir(dir, { recursive: true });
-  await Promise.all(images.map(file => writeFile(path.join(dir, file), data)));
+  await Promise.all(files.map(file => writeFile(path.join(dir, file), data)));
+}
+
+async function workflow(t, regions) {
+  const dir = await mkdtemp(path.join(tmpdir(), 'outage-render-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const stage = path.join(dir, 'parse');
+  const candidate = path.join(stage, 'data');
+  const published = path.join(dir, 'data');
+  const output = path.join(dir, 'workflow-output');
+  await mkdir(candidate, { recursive: true });
+  await mkdir(published);
+  const run = (cwd, args, env) => execFileSync(process.execPath, [planner, ...args], { cwd, env, stdio: 'pipe' });
+  const plan = async (flags = {}) => {
+    await cp(path.join(dir, 'images'), path.join(stage, 'images'), { recursive: true });
+    await writeFile(output, '');
+    run(stage, [], {
+      GITHUB_OUTPUT: output, PUBLISHED_DATA_DIR: published,
+      REGION_SOURCES_JSON: JSON.stringify(Object.fromEntries(regions.map(id => [id, '']))), ...flags,
+    });
+    return JSON.parse((await readFile(output, 'utf8')).match(/^regions=(.*)$/m)[1]);
+  };
+  const stamp = region => run(dir, ['--stamp'], {
+    CANDIDATE_DATA_DIR: candidate, REGION: region, RENDER_OUTPUT: 'rendered-artifacts',
+  });
+  const apply = updates => run(dir, ['--apply'], {
+    CANDIDATE_DATA_DIR: candidate, UPDATE_REGIONS: JSON.stringify(updates),
+  });
+  return { dir, candidate, published, plan, stamp, apply };
 }
 
 test('reuse requires a matching hash and a complete set of public PNG paths', async t => {
@@ -23,6 +62,8 @@ test('reuse requires a matching hash and a complete set of public PNG paths', as
   assert.ok(images.includes('gpv-45-1-emergency.png'));
   assert.ok(images.includes('gpv-45-1-week.png'));
   assert.ok(images.includes('gpv-45-1-summary.png'));
+  assert.ok(images.includes('gpv-45-1-bubbles.png'));
+  assert.ok(images.includes('gpv-45-1-bubbles-tomorrow.png'));
   assert.ok(images.includes('gpv-all-today.png'));
   assert.ok(images.includes('gpv-all-tomorrow.png'));
   assert.deepEqual(images.filter(name => name.endsWith('-diff.png')).sort(), [
@@ -34,143 +75,146 @@ test('reuse requires a matching hash and a complete set of public PNG paths', as
   await stampRender(dir, 'previous', images);
   assert.equal(await needsRender(dir, 'previous', images), false);
   assert.equal(await needsRender(dir, 'changed', images), true);
-  await rm(path.join(dir, 'gpv-all-today-diff.png'));
-  assert.equal(await needsRender(dir, 'previous', images), true);
-  await assert.rejects(stampRender(dir, 'previous', images), /Incomplete render/);
-  await writeFile(path.join(dir, 'gpv-all-today-diff.png'), 'png stub');
+  for (const file of images) {
+    await rm(path.join(dir, file));
+    assert.equal(await needsRender(dir, 'previous', images), true, file);
+    await assert.rejects(stampRender(dir, 'previous', images), /Incomplete render/);
+    await writeFile(path.join(dir, file), previousPng);
+  }
   await writeFile(path.join(dir, images[0]), '');
   assert.equal(await needsRender(dir, 'previous', images), true);
 });
 
-test('planner uses the last successfully published hash per region and retains PNGs when an artifact is missing', async t => {
-  const dir = await mkdtemp(path.join(tmpdir(), 'outage-render-plan-'));
-  t.after(() => rm(dir, { recursive: true, force: true }));
-  const output = path.join(dir, 'workflow-output');
-  const sources = { kyiv: '', odesa: '' };
-  await mkdir(path.join(dir, 'data'));
-  const writeJson = (regionId, contentHash, lastUpdated) => writeFile(
-    path.join(dir, 'data', `${regionId}.json`),
-    JSON.stringify({ ...fixture, regionId, lastUpdated, meta: { ...fixture.meta, contentHash } }),
-  );
-  const run = (args = [], flags = {}) => execFileSync(process.execPath, [planner, ...args], {
-    cwd: dir,
-    env: { ...process.env, REGION: '', GITHUB_OUTPUT: output, REGION_SOURCES_JSON: JSON.stringify(sources), ...flags },
-    stdio: 'pipe',
+test('missing or stale artifacts leave the published region intact until a complete retry', async t => {
+  const regions = ['kyiv', 'odesa'];
+  const { dir, candidate, published, plan, stamp, apply } = await workflow(t, regions);
+  const snapshot = regionId => ({
+    ...fixture, regionId, lastUpdated: '2026-12-04T08:00:00Z', meta: { contentHash: 'saved' },
   });
-  const plan = async (flags = {}) => {
-    await writeFile(output, '');
-    run([], flags);
-    return JSON.parse((await readFile(output, 'utf8')).match(/^regions=(.*)$/m)[1]);
-  };
-
-  for (const region of Object.keys(sources)) {
-    const published = path.join(dir, 'images', region);
-    await writeImages(published, 'previous PNG');
-    await stampRender(published, 'saved', images);
-    await writeJson(region, 'saved', '2026-12-04T08:00:00Z');
+  for (const region of regions) {
+    const destination = path.join(dir, 'images', region);
+    await writeImages(destination);
+    await stampRender(destination, 'saved', images);
+    const json = JSON.stringify(snapshot(region));
+    await writeFile(path.join(published, region + '.json'), json);
+    await writeFile(path.join(candidate, region + '.json'), json);
   }
-  await writeJson('kyiv', 'saved', '2026-12-04T08:05:00Z');
+
+  await writeFile(path.join(candidate, 'kyiv.json'), JSON.stringify({
+    ...snapshot('kyiv'), lastUpdated: '2026-12-04T08:05:00Z',
+  }));
   assert.deepEqual(await plan(), []);
   assert.deepEqual(await plan({ REGION: 'kyiv', FORCE_RENDER: 'true' }), ['kyiv']);
   assert.deepEqual(await plan({ REGION: 'kyiv', FORCE_RENDER: 'false' }), []);
-  await writeJson('odesa', 'changed', '2026-12-04T08:05:00Z');
-  const changes = ['odesa'];
-  assert.deepEqual(await plan(), changes);
 
-  run(['--apply'], { RENDER_REGIONS: JSON.stringify(changes) });
-  const odesa = path.join(dir, 'images', 'odesa');
-  assert.equal(await readFile(path.join(odesa, images[0]), 'utf8'), 'previous PNG');
-  assert.deepEqual(await plan(), changes);
+  const latest = JSON.stringify({
+    ...snapshot('odesa'), regionAffiliation: 'Одеська область', meta: { contentHash: 'changed' },
+  });
+  await writeFile(path.join(candidate, 'odesa.json'), latest);
+  const changes = await plan();
+  assert.deepEqual(changes, ['odesa']);
+  const destination = path.join(dir, 'images', 'odesa');
+  const json = path.join(published, 'odesa.json');
+  async function checkPrevious() {
+    assert.equal(await readFile(json, 'utf8'), JSON.stringify(snapshot('odesa')));
+    assert.deepEqual(await readFile(path.join(destination, images[0])), previousPng);
+    assert.deepEqual(await plan(), changes);
+  }
+  apply(changes);
+  await checkPrevious();
 
   const rendered = path.join(dir, 'rendered-artifacts', 'odesa');
-  await writeImages(rendered, 'new PNG');
+  await writeImages(rendered, newPng);
   await stampRender(rendered, 'wrong', images);
-  run(['--apply'], { RENDER_REGIONS: JSON.stringify(changes) });
-  assert.equal(await readFile(path.join(odesa, images[0]), 'utf8'), 'previous PNG');
+  apply(changes);
+  await checkPrevious();
 
-  run(['--stamp'], { REGION: 'odesa', RENDER_OUTPUT: 'rendered-artifacts' });
-  run(['--apply'], { RENDER_REGIONS: JSON.stringify(changes) });
-  assert.equal(await readFile(path.join(odesa, images[0]), 'utf8'), 'new PNG');
-  assert.equal(JSON.parse(await readFile(path.join(odesa, renderStateFile), 'utf8')).contentHash, 'changed');
-  assert.equal(await readFile(path.join(dir, 'images', 'kyiv', images[0]), 'utf8'), 'previous PNG');
+  const missing = path.join(rendered, images[0]);
+  await rm(missing);
+  assert.throws(() => stamp('odesa'), /Incomplete render/);
+  await writeFile(missing, newPng);
+  stamp('odesa');
+  apply(changes);
+  assert.equal(await readFile(json, 'utf8'), latest);
+  for (const file of images) assert.deepEqual(await readFile(path.join(destination, file)), newPng, file);
+  assert.equal(JSON.parse(await readFile(path.join(destination, renderStateFile))).contentHash, 'changed');
+  assert.deepEqual(await readFile(path.join(dir, 'images', 'kyiv', images[0])), previousPng);
   assert.deepEqual(await plan(), []);
 });
 
-test('a diff from the published JSON survives a failed render and is required on the retried PNGs', async t => {
-  const dir = await mkdtemp(path.join(tmpdir(), 'outage-render-diff-'));
-  t.after(() => rm(dir, { recursive: true, force: true }));
-  const publishedData = path.join(dir, 'published');
-  await mkdir(publishedData);
-  await mkdir(path.join(dir, 'data'));
-  const regionId = 'kyiv';
-  const filename = `${regionId}.json`;
+test('retry uses the last published schedule and requires the matching diff on changed PNGs', async t => {
+  const changes = ['kyiv'];
+  const { dir, candidate, published, plan, stamp, apply } = await workflow(t, changes);
   const group = 'GPV45.1';
   const day = fixture.fact.today;
   const snapshot = (state, contentHash) => JSON.stringify({
-    ...fixture, regionId, meta: { contentHash },
+    ...fixture, meta: { contentHash },
     fact: { today: day, data: { [day]: { [group]: { 1: state } } } },
     lastUpdateStatus: { ok: true },
   });
+  const previous = snapshot('yes', 'previous');
   const latest = snapshot('first', 'current');
-  await writeFile(path.join(publishedData, filename), snapshot('yes', 'previous'));
-  await writeFile(path.join(dir, 'data', filename), latest);
-  const output = path.join(dir, 'workflow-output');
-  const run = (...args) => execFileSync(process.execPath, [planner, ...args], {
-    cwd: dir,
-    env: {
-      ...process.env, REGION: regionId, PUBLISHED_DATA_DIR: publishedData, GITHUB_OUTPUT: output,
-      RENDER_REGIONS: JSON.stringify([regionId]), RENDER_OUTPUT: 'rendered-artifacts',
-    },
-    stdio: 'pipe',
-  });
+  const json = path.join(published, 'kyiv.json');
+  const diff = path.join('schedule-diffs', 'kyiv.json');
+  const destination = path.join(dir, 'images', 'kyiv');
+  await writeImages(destination);
+  await stampRender(destination, 'previous', images);
+  await writeFile(json, previous);
+  await writeFile(path.join(candidate, 'kyiv.json'), latest);
 
-  run();
-  const diffFile = path.join(dir, 'data', 'schedule-diffs', filename);
-  const savedDiff = await readFile(diffFile, 'utf8');
+  assert.deepEqual(await plan(), changes);
+  const savedDiff = await readFile(path.join(candidate, diff), 'utf8');
   assert.deepEqual(JSON.parse(savedDiff), { '2026-10-30': { [group]: { 0: 'added' } } });
+  const rendered = path.join(dir, 'rendered-artifacts', 'kyiv');
+  const changed = images.filter(file => !file.includes('tomorrow') && !file.includes('week'));
+  await writeImages(rendered, newPng, changed);
 
-  // The current JSON and diff were published while the PNG artifact was missing.
-  await writeFile(path.join(publishedData, filename), latest);
-  await mkdir(path.join(publishedData, 'schedule-diffs'));
-  await writeFile(path.join(publishedData, 'schedule-diffs', filename), savedDiff);
-  await writeFile(output, '');
-  run();
-  assert.equal(await readFile(diffFile, 'utf8'), savedDiff);
-  assert.equal(await readFile(output, 'utf8'), 'regions=["kyiv"]\n');
+  // A matching content hash alone cannot certify the highlights.
+  await stampRender(rendered, 'current', changed);
+  apply(changes);
+  assert.equal(await readFile(json, 'utf8'), previous);
+  await assert.rejects(readFile(path.join(published, diff)), { code: 'ENOENT' });
+  assert.deepEqual(await readFile(path.join(destination, images[0])), previousPng);
 
-  const rendered = path.join(dir, 'rendered-artifacts', regionId);
-  const destination = path.join(dir, 'images', regionId);
-  await writeImages(rendered, 'new PNG');
-  await writeImages(destination, 'previous PNG');
-  await stampRender(rendered, 'current', images);
-  run('--apply');
-  assert.equal(await readFile(path.join(destination, images[0]), 'utf8'), 'previous PNG');
-  run('--stamp');
-  run('--apply');
-  assert.equal(await readFile(path.join(destination, images[0]), 'utf8'), 'new PNG');
-  await writeFile(output, '');
-  run();
-  assert.equal(await readFile(output, 'utf8'), 'regions=[]\n');
+  await rm(path.join(candidate, diff));
+  assert.deepEqual(await plan(), changes);
+  assert.equal(await readFile(path.join(candidate, diff), 'utf8'), savedDiff);
+  stamp('kyiv');
+  apply(changes);
+  assert.equal(await readFile(json, 'utf8'), latest);
+  assert.equal(await readFile(path.join(published, diff), 'utf8'), savedDiff);
+  for (const file of images) {
+    assert.deepEqual(await readFile(path.join(destination, file)), changed.includes(file) ? newPng : previousPng, file);
+  }
+  assert.deepEqual(await plan(), []);
 });
 
-test('CI plans only downloaded snapshots, without requiring any source credentials', async t => {
+test('CI plans only downloaded JSON candidates and never selects failed snapshots', async t => {
   const dir = await mkdtemp(path.join(tmpdir(), 'outage-snapshots-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const output = path.join(dir, 'plan');
   const plan = async () => {
     await writeFile(output, '');
     execFileSync(process.execPath, [planner], {
-      cwd: dir, env: { GITHUB_OUTPUT: output, PLAN_FROM_SNAPSHOTS: '1', FORCE_RENDER: 'true' },
+      cwd: dir, env: { GITHUB_OUTPUT: output, CANDIDATE_DATA_DIR: 'candidate-data', FORCE_RENDER: 'true' },
     });
-    return JSON.parse((await readFile(output, 'utf8')).trim().slice('regions='.length));
+    const lines = (await readFile(output, 'utf8')).trim().split('\n');
+    return Object.fromEntries(lines.map(line => {
+      const [key, value] = line.split('=');
+      return [key, JSON.parse(value)];
+    }));
   };
   await mkdir(path.join(dir, 'data'));
-  for (const regionId of ['kyiv', 'kyiv-region']) {
-    const json = { ...fixture, regionId, meta: { contentHash: 'current' } };
-    await writeFile(path.join(dir, 'data', regionId + '.json'), JSON.stringify(json));
-  }
-  assert.deepEqual(await plan(), []);
-  await mkdir(path.join(dir, 'outputs'));
-  await writeFile(path.join(dir, 'outputs', 'kyiv-region.html'), 'snapshot');
-  assert.deepEqual(await plan(), ['kyiv-region']);
+  const candidate = path.join(dir, 'candidate-data');
+  const snapshot = regionId => ({ ...fixture, regionId, meta: { contentHash: 'current' } });
+  await writeFile(path.join(dir, 'data/kyiv.json'), JSON.stringify(snapshot('kyiv')));
+  assert.deepEqual(await plan(), { regions: [], updates: [] });
+  await mkdir(candidate);
+  await writeFile(path.join(candidate, 'kyiv-region.json'), JSON.stringify(snapshot('kyiv-region')));
+  const expected = { regions: ['kyiv-region'], updates: ['kyiv-region'] };
+  assert.deepEqual(await plan(), expected);
+  await writeFile(path.join(candidate, 'kyiv.json'), JSON.stringify({
+    ...snapshot('kyiv'), lastUpdateStatus: { ok: false },
+  }));
+  assert.deepEqual(await plan(), expected);
 });

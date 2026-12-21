@@ -1,13 +1,13 @@
-// Only reviewed, local modules can be loaded. Never build a require path from a region ID.
-const embedded = require('../../plugins/regions/shared/embedded');
-const plugins = [
-  require('../../plugins/regions/cherkasy'),
-  require('../../plugins/regions/kyiv'),
-  require('../../plugins/regions/kyiv-region'),
-  require('../../plugins/regions/odesa'),
-  require('../../plugins/regions/dnipro'),
-  require('../../plugins/regions/poltava'),
-];
+// The workflow reads this registry before npm ci. Keep imports local and static.
+import cherkasy from '../../plugins/regions/cherkasy/index.js';
+import kyiv from '../../plugins/regions/kyiv/index.js';
+import kyivRegion from '../../plugins/regions/kyiv-region/index.js';
+import odesa from '../../plugins/regions/odesa/index.js';
+import dnipro from '../../plugins/regions/dnipro/index.js';
+import poltava from '../../plugins/regions/poltava/index.js';
+import embedded from '../../plugins/regions/shared/embedded.js';
+
+export const plugins = [cherkasy, kyiv, kyivRegion, odesa, dnipro, poltava];
 
 function validateId(id) {
   if (typeof id !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) {
@@ -25,10 +25,8 @@ for (const plugin of plugins) {
   registry.set(plugin.id, plugin);
 }
 
-function getRegion(id) {
+export function getRegion(id) {
   validateId(id);
   // Previously a source could be added through REGION_SOURCES_JSON alone.
   return registry.get(id) ?? { id, ...embedded };
 }
-
-module.exports = { getRegion, plugins };

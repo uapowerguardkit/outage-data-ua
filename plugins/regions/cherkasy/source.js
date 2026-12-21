@@ -1,16 +1,9 @@
-const { partsAt } = require('../../../scripts/lib/kyiv-time');
+import { kyivDates, ukMonthNumber } from '../../../scripts/lib/kyiv-time.js';
 
-const months = 'січня лютого березня квітня травня червня липня серпня вересня жовтня листопада грудня'.split(' ');
-
-function datesAt(now) {
-  const { year, month, day } = partsAt(now);
-  return [0, 1].map(offset => new Date(Date.UTC(year, month - 1, day + offset)).toISOString().slice(0, 10));
-}
-
-function forDate(title, date) {
+export function forDate(title, date) {
   const [, month, day] = date.split('-').map(Number);
   const match = title.match(/\(ГПВ\)\s+на\s+(\d{1,2})\s+([а-яіїєґ]+)/iu);
-  return match && Number(match[1]) === day && match[2].toLowerCase() === months[month - 1];
+  return match && Number(match[1]) === day && ukMonthNumber(match[2]) === month;
 }
 
 async function getPage(url) {
@@ -21,12 +14,12 @@ async function getPage(url) {
 
 // Keep the DOM dependency local to this source. Archive only visible schedule text,
 // not page scripts, tracking parameters, social links or source addresses.
-async function fetchNews({ url }) {
-  const { parseDocument, DomUtils: dom } = require('htmlparser2');
+export async function fetchNews({ url }) {
+  const { parseDocument, DomUtils: dom } = await import('htmlparser2');
   const hasClass = name => node => node.attribs.class?.split(/\s+/).includes(name);
   const text = node => node ? dom.textContent(node).replace(/\s+/g, ' ').trim() : '';
   const field = (root, name) => dom.findOne(hasClass(name), root.children);
-  const dates = datesAt(Date.now());
+  const dates = kyivDates();
   const index = parseDocument(await getPage(url));
   const entries = dom.findAll(hasClass('media-news-item'), index.children);
   const selected = new Map();
@@ -64,5 +57,3 @@ async function fetchNews({ url }) {
     reason: ok ? undefined : 'Incomplete daily schedule',
   };
 }
-
-module.exports = { fetchNews, forDate };
