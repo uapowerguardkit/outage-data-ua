@@ -7,7 +7,7 @@
 //   node scripts/render-png.js --out outputs/max.png --max     # render at maximum quality (DPR=4 unless --scale provided)
 //
 // Requirements:
-//   Node.js 18+
+//   Node.js 22+
 //   Playwright Chromium installed: npx playwright install --with-deps chromium
 
 import path from 'node:path';
