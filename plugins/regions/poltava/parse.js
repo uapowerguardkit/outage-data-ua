@@ -41,7 +41,7 @@ function parseGpvTable(body) {
     if (Object.hasOwn(groups, key)) throw new Error(`Duplicate queue ${key}`);
     const halves = [...row.matchAll(/<td class="gpv-c\b([^"]*)"/g)].map(([, cls]) => {
       const s = cls.match(/\bgpv-(s[123])\b/);
-      if (!s) throw new Error(`Unknown cell state "${cls.trim()}" for queue ${queue[1]}`);
+      if (!s) throw new Error(`Unknown cell state for queue ${key}`);
       return HALF_STATE[s[1]];
     });
     if (halves.length !== 48) throw new Error(`Queue ${queue[1]} has ${halves.length} half-hour cells, expected 48`);
@@ -137,8 +137,8 @@ export default function parse(html, schedule) {
       const next = parseDay(tomorrowResponse);
       if (next.groups) rows[tomorrow] = next.groups;
       parsed.push(next);
-    } catch (e) {
-      console.warn(`[WARN] Tomorrow's schedule skipped: ${e.message}`);
+    } catch {
+      console.warn('[WARN] Poltava schedule for tomorrow could not be parsed');
       failedDays.push(tomorrow);
     }
   }

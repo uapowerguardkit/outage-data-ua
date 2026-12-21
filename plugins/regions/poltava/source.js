@@ -22,65 +22,23 @@ export function requestDates(now) {
   return kyivDates(now).map(date => date.split('-').reverse().join('-'));
 }
 
-// Only the regional API client uses the proxy. Keep credentials out of the shared browser.
-async function createProxyClient(proxyUrl) {
-  const url = new URL(proxyUrl);
-  if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Invalid proxy protocol');
-  const { request } = await import('playwright');
-  return request.newContext({
-    proxy: {
-      server: url.origin,
-      username: decodeURIComponent(url.username),
-      password: decodeURIComponent(url.password),
-    },
-  });
-}
-
-export async function fetchDays({ baseUrl, dates = requestDates(), timeoutMs = 12_000, proxyUrl }) {
-  let client;
-  if (proxyUrl) {
-    try {
-      client = await createProxyClient(proxyUrl);
-    } catch {
-      console.warn('[WARN] Poltava proxy initialization failed');
-      const failed = dates.map(date => ({ date, status: 0, body: '' }));
-      return { days: failed, unloading: [] };
-    }
-  }
+export async function fetchDays({ baseUrl, request, dates = requestDates(), timeoutMs = 12_000 }) {
+  const headers = { 'X-Requested-With': 'XMLHttpRequest', Referer: baseUrl };
 
   async function post(endpoint, date) {
-    let timer;
-    let controller;
+    const form = { seldate: JSON.stringify({ date_in: date }) };
     try {
-      const url = new URL(endpoint, baseUrl);
-      const headers = { 'X-Requested-With': 'XMLHttpRequest', Referer: baseUrl };
-      const form = { seldate: JSON.stringify({ date_in: date }) };
-      if (client) {
-        const res = await client.post(url.href, { form, headers, timeout: timeoutMs, maxRedirects: 0 });
-        return { date, status: res.status(), body: await res.text() };
-      }
-      controller = new AbortController();
-      timer = setTimeout(() => controller.abort(), timeoutMs);
-      const res = await fetch(url, {
-        method: 'POST', body: new URLSearchParams(form), signal: controller.signal, headers,
-      });
-      return { date, status: res.status, body: await res.text() };
-    } catch (error) {
-      const timedOut = controller?.signal.aborted || error.name === 'TimeoutError';
-      const reason = timedOut ? 'timeout' : client ? 'proxy request failed' : error.cause?.code || error.name;
-      console.warn(`[WARN] Poltava ${endpoint === ENDPOINTS.schedule ? 'schedule' : 'notice'} ${date}: ${reason}`);
+      const { status, body } = await request(endpoint, { method: 'POST', route: 'proxy', headers, form, timeoutMs });
+      return { date, status, body };
+    } catch {
+      console.warn(`[WARN] Poltava ${endpoint === ENDPOINTS.schedule ? 'schedule' : 'notice'} request failed for ${date}`);
       return { date, status: 0, body: '' };
-    } finally {
-      clearTimeout(timer);
     }
   }
+
   const requestBothDays = endpoint => Promise.all(dates.map(date => post(endpoint, date)));
-  try {
-    const [days, unloading] = await Promise.all([requestBothDays(ENDPOINTS.schedule), requestBothDays(ENDPOINTS.emergency)]);
-    return { days, unloading };
-  } finally {
-    await client?.dispose();
-  }
+  const [days, unloading] = await Promise.all([requestBothDays(ENDPOINTS.schedule), requestBothDays(ENDPOINTS.emergency)]);
+  return { days, unloading };
 }
 
 /**

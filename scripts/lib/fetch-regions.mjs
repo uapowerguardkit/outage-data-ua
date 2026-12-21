@@ -3,6 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import * as regions from './regions.js';
 import { secretKeys } from './region-config.mjs';
+import { createRegionalHttp } from './regional-http.mjs';
 
 async function launchBrowser() {
   const { chromium } = await import('playwright');
@@ -16,16 +17,16 @@ async function fetchSnapshot(plugin, options, attempts, backoffMs) {
       const result = await plugin.fetch(options);
       if (typeof result.html !== 'string') throw new TypeError('Invalid snapshot');
       html = result.html;
-      if (result.ok && html) return html;
-      console.warn(`[WARN] ${plugin.id} (${attempt}/${attempts}): ${result.reason || 'Empty snapshot'}`);
-    } catch (error) {
+      if (result.ok && html) return { ok: true, html };
+      console.warn(`[WARN] ${plugin.id} (${attempt}/${attempts}): Invalid response`);
+    } catch {
       // Browser exceptions can include the full source URL.
-      console.warn(`[WARN] ${plugin.id} (${attempt}/${attempts}): ${error.name}`);
+      console.warn(`[WARN] ${plugin.id} (${attempt}/${attempts}): Request failed`);
     }
     if (attempt < attempts) await sleep(backoffMs * attempt + Math.floor(Math.random() * 400));
   }
   // Keep the last response for diagnosis and let the parser record the failure.
-  return html || '<!-- empty -->';
+  return { ok: false, html: html || '<!-- empty -->' };
 }
 
 export async function fetchRegions({
@@ -34,16 +35,19 @@ export async function fetchRegions({
   const proxies = new Map();
   // Clear inherited source and proxy variables before the first browser launch.
   for (const id of new Set([...regions.plugins.map(plugin => plugin.id), ...Object.keys(sources)])) {
-    const { sourceKey, proxyKey } = secretKeys(id);
-    if (regions.getRegion(id).usesProxy) {
+    const { sourceKey, proxyKey, proxyFlag } = secretKeys(id);
+    const enabled = onlyRegion === id ? env.REGION_PROXY_ENABLED ?? env[proxyFlag] : env[proxyFlag];
+    if (regions.getRegion(id).usesProxy && enabled === 'true') {
       proxies.set(id, (onlyRegion === id && env.REGION_PROXY_URL) || env[proxyKey]);
     }
     delete env[sourceKey];
     delete env[proxyKey];
+    delete env[proxyFlag];
   }
   delete env.REGION_SOURCES_JSON;
   delete env.REGION_SOURCE;
   delete env.REGION_PROXY_URL;
+  delete env.REGION_PROXY_ENABLED;
   const retries = Number(env.MAX_FETCH_RETRY || 3);
   const minBytes = Number(env.MIN_HTML_BYTES || 1500);
   const backoffMs = Number(env.FETCH_BACKOFF_MS || 2000);
@@ -57,12 +61,21 @@ export async function fetchRegions({
       console.warn(`[WARN] No URL configured for region '${region}' — skipping`);
       return;
     }
-    const options = { region, url: sources[region], context, minBytes, proxyUrl: proxies.get(region) };
-    const attempts = (!onlyRegion || env.FETCH_BATCH === '1') && plugin.singleAttemptInBatch ? 1 : retries;
-    const html = await fetchSnapshot(plugin, options, attempts, backoffMs);
-    const file = path.join(outputDir, region + '.html');
-    await writeFile(file, html);
-    console.log(`[INFO] Saved ${file} (${Buffer.byteLength(html)} bytes)`);
+    const url = sources[region];
+    const http = createRegionalHttp({
+      source: url, proxyEnabled: proxies.has(region), proxyUrl: proxies.get(region),
+    });
+    try {
+      const options = { region, url, context, minBytes, request: http.request };
+      const attempts = (!onlyRegion || env.FETCH_BATCH === '1') && plugin.singleAttemptInBatch ? 1 : retries;
+      const { ok, html } = await fetchSnapshot(plugin, options, attempts, backoffMs);
+      if (!ok && env.FETCH_STRICT === '1') throw new Error('No valid snapshot for ' + region);
+      const file = path.join(outputDir, region + '.html');
+      await writeFile(file, html);
+      console.log(`[INFO] Saved ${file} (${Buffer.byteLength(html)} bytes)`);
+    } finally {
+      await http.close();
+    }
   }
 
   async function runBrowserQueue() {

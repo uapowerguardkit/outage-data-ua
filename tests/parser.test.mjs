@@ -138,17 +138,68 @@ test('invalid plugin output never replaces a published schedule', async t => {
   }
 });
 
-test('strict parsing prevents a failed or missing schedule from becoming a CI artifact', async t => {
+async function strictParser(t) {
   const dir = await mkdtemp(path.join(tmpdir(), 'outage-strict-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const input = path.join(dir, 'snapshot.html');
   const output = path.join(dir, 'kyiv.json');
-  const parse = () => spawnSync(process.execPath, [path.join(root, 'scripts/parse_fact.js'),
-    '--strict', '--region', 'kyiv', '--in', input, '--out', output], { encoding: 'utf8' });
+  const args = [path.join(root, 'scripts/parse_fact.js'), '--strict', '--region', 'kyiv', '--in', input, '--out', output];
+  const parse = (terms = '') => spawnSync(process.execPath, args, {
+    encoding: 'utf8', env: { RESTRICTED_SOURCE_TERMS: terms },
+  });
+  return { input, output, parse };
+}
+
+test('strict parsing prevents a failed or missing schedule from becoming a CI artifact', async t => {
+  const { input, output, parse } = await strictParser(t);
   await writeFile(input, 'Invalid response');
   assert.equal(parse().status, 1);
+  await assert.rejects(readFile(output), { code: 'ENOENT' });
   await writeFile(input, `DisconSchedule.fact = ${JSON.stringify(incident.fact)};
     DisconSchedule.preset = ${JSON.stringify(incident.preset)};`);
   assert.equal(parse().status, 0);
   assert.equal(JSON.parse(await readFile(output, 'utf8')).lastUpdateStatus.ok, true);
+});
+
+test('strict parsing rejects external references and unusable labels without exposing the payload', async t => {
+  const { input, output, parse } = await strictParser(t);
+  const published = JSON.stringify(incident);
+  await writeFile(output, published);
+  for (const { fact, preset, banner = '', terms } of [
+    { banner: 'Сайт https://example.invalid/private' },
+    { banner: 'Докладніше на News.Example.Invalid.' },
+    { fact: { extra: [{ note: '//example.invalid' }] } },
+    { preset: { 'example.invalid': 'value' } },
+    { preset: { extra: '<a href="/private">link</a>' } },
+    { fact: { note: 'Private Marker' }, terms: 'other,\nprivate marker' },
+    { fact: { update: 123456789 } },
+    { fact: { today: [123] } },
+    { preset: { updateFact: {} } },
+    { preset: { update: 123 } },
+    { preset: { sch_names: { 'GPV45.1': 7 } } },
+    { preset: { time_zone: { 1: null } } },
+  ]) {
+    await writeFile(input, `<div class="m-attention__text">${banner}</div>
+      DisconSchedule.fact = ${JSON.stringify({ ...incident.fact, ...fact })};
+      DisconSchedule.preset = ${JSON.stringify({ ...incident.preset, ...preset })};`);
+    const result = parse(terms);
+    assert.equal(result.status, 1);
+    assert.doesNotMatch(result.stdout + result.stderr, /example|private|123456789|snapshot\.html/i);
+    assert.equal(await readFile(output, 'utf8'), published);
+  }
+});
+
+test('strict parsing accepts free text, dates and new fields while ignoring links outside the output', async t => {
+  const { input, output, parse } = await strictParser(t);
+  const fact = { ...incident.fact, extra: { message: 'Група 45.1, м.Українка', active: true } };
+  const banner = 'Графік на 21.12.2026 з 09:30 до 12:00. Дякуємо за розуміння!';
+  await writeFile(input, `<a href="https://example.invalid">Деталі</a>
+    <div class="m-attention__text">${banner}</div>
+    DisconSchedule.fact = ${JSON.stringify(fact)};
+    DisconSchedule.preset = ${JSON.stringify(incident.preset)};`);
+  const result = parse();
+  assert.equal(result.status, 0, result.stderr);
+  const data = JSON.parse(await readFile(output, 'utf8'));
+  assert.deepEqual(data.fact, fact);
+  assert.equal(data.attention.text, banner);
 });

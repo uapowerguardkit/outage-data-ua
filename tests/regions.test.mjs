@@ -7,6 +7,7 @@ import kyivRegion from '../plugins/regions/kyiv-region/index.js';
 import dnipro from '../plugins/regions/dnipro/index.js';
 import odesa from '../plugins/regions/odesa/index.js';
 import poltava from '../plugins/regions/poltava/index.js';
+import { createRegionalHttp } from '../scripts/lib/regional-http.mjs';
 import { getRegion } from '../scripts/lib/regions.js';
 import * as schedule from '../scripts/lib/schedule.js';
 import { expectedImages } from '../scripts/lib/render-state.mjs';
@@ -62,6 +63,7 @@ for (const [id, plugin, group, image] of browserCases) {
 test('region poltava fetches two dates without a browser and plans groups without a weekly schedule', async t => {
   const region = registered('poltava', poltava);
   assert.ok(!region.browser);
+  assert.equal(region.usesProxy, true);
   const body = await readFile(new URL('fixtures/poltava-14-12-2026.html', import.meta.url), 'utf8');
   t.mock.method(Date, 'now', () => Date.parse('2026-12-14T12:00:00Z'));
   const dates = [];
@@ -72,9 +74,19 @@ test('region poltava fetches two dates without a browser and plans groups withou
     return { status: 200, text: async () => text };
   });
 
-  const result = await region.fetch({ region: 'poltava', url: 'https://example.invalid/' });
+  const url = 'https://example.invalid/';
+  const http = createRegionalHttp({ source: url });
+  t.after(() => http.close());
+  const request = t.mock.fn(http.request);
+  const result = await region.fetch({ region: 'poltava', url, request });
   assert.equal(result.ok, true);
+  assert.equal(request.mock.callCount(), 4);
   assert.deepEqual(dates.sort(), ['14-12-2026', '14-12-2026', '15-12-2026', '15-12-2026']);
+  for (const { arguments: [, options] } of request.mock.calls) {
+    assert.equal(options.method, 'POST');
+    assert.equal(options.route, 'proxy');
+    assert.equal(options.timeoutMs, 12_000);
+  }
   const parsed = region.parse(result.html, schedule);
   assert.deepEqual(Object.keys(parsed.fact.data), [String(today)]);
   assert.equal(Object.keys(parsed.fact.data[today]).length, 12);
@@ -87,6 +99,7 @@ test('region poltava fetches two dates without a browser and plans groups withou
 test('region cherkasy maps 12 interval rows to the public PNG plan', () => {
   const plugin = registered('cherkasy', cherkasy);
   assert.ok(!plugin.browser);
+  assert.ok(!plugin.usesProxy);
   const dates = ['2026-12-21', '2026-12-22'];
   const groups = Array.from({ length: 12 }, (_, n) => `${1 + Math.floor(n / 2)}.${1 + n % 2}`);
   const rows = groups.map(group => `${group} 09:30 - 12:00`);

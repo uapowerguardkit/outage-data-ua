@@ -33,6 +33,9 @@ jobs:
         with:
           ref: ${{ github.ref }}
           fetch-depth: 1
+          sparse-checkout: |
+            scripts
+            plugins/regions
 
       - name: Record base commit for downstream jobs
         id: base
@@ -49,7 +52,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '20'
-          cache: 'npm'
 
       - name: Build fetch matrix from registered plugins
         id: regions
@@ -97,7 +99,7 @@ jobs:
 
       - name: Install dependencies
         if: steps.source.outputs.configured == 'true'
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Cache Playwright browsers
         id: playwright-cache
@@ -118,7 +120,10 @@ jobs:
           REGION_SOURCE: ${{ secrets[matrix.sourceKey] }}
           # Preserve masking of the legacy secret as a whole during migration.
           REGION_SOURCES_JSON: ${{ matrix.hasLegacy && !secrets[matrix.sourceKey] && secrets.REGION_SOURCES_JSON || '' }}
-          REGION_PROXY_URL: ${{ matrix.usesProxy && secrets[matrix.proxyKey] || '' }}
+          # A plugin cannot grant itself access. Only a maintainer can enable a region.
+          REGION_PROXY_ENABLED: ${{ matrix.usesProxy && vars[matrix.proxyFlag] == 'true' && 'true' || 'false' }}
+          REGION_PROXY_URL: ${{ matrix.usesProxy && vars[matrix.proxyFlag] == 'true' && secrets[matrix.proxyKey] || '' }}
+          FETCH_STRICT: '1'
           FETCH_BATCH: ${{ inputs.region == '' && '1' || '0' }}
         run: node scripts/fetch_regions_playwright.mjs
 
@@ -127,6 +132,7 @@ jobs:
         if: steps.source.outputs.configured == 'true'
         env:
           REGION: ${{ matrix.region }}
+          RESTRICTED_SOURCE_TERMS: ${{ secrets.RESTRICTED_SOURCE_TERMS }}
         run: |
           node scripts/parse_fact.js --strict --pretty --region "$REGION" \
             --in "outputs/$REGION.html" --out "data/$REGION.json"
@@ -139,6 +145,32 @@ jobs:
           path: data/${{ matrix.region }}.json
           retention-days: 1
           if-no-files-found: error
+
+  # Test the same revision once, in parallel with network requests.
+  checks:
+    name: Test parsers and renderers
+    needs: discover
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.discover.outputs.base_sha }}
+          fetch-depth: 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - run: npm ci --ignore-scripts
+      - uses: actions/cache@v4
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-chromium-shell-${{ hashFiles('node_modules/playwright-core/browsers.json') }}
+      - name: Ensure Playwright Chromium is installed
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: node_modules/.bin/playwright install --only-shell chromium
+      - name: Test data and browser plugins
+        run: node --test tests/*.test.mjs tests/render/*.test.mjs
 
   fetch-and-parse:
     name: Verify schedules and plan updates
@@ -160,13 +192,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '20'
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Test schedule parsing and date handling
-        run: npm test
 
       - name: Download available schedules
         uses: actions/download-artifact@v4
@@ -243,9 +268,6 @@ jobs:
           name: json-data
           path: candidate-data/
 
-      - name: Test schedule rendering in Chromium
-        run: npm run test:render
-
       - name: Render images for ${{ matrix.region }}
         run: node scripts/batch_render.mjs --region "$REGION" --output-dir "$RENDER_OUTPUT"
 
@@ -276,10 +298,11 @@ jobs:
   commit-all:
     name: Assemble verified regions
     runs-on: ubuntu-latest
-    needs: [discover, fetch-and-parse, render-images]
+    needs: [discover, checks, fetch-and-parse, render-images]
     if: >-
       !cancelled() &&
       needs.fetch-and-parse.result == 'success' &&
+      needs.checks.result == 'success' &&
       needs.fetch-and-parse.outputs.updates != '[]'
     permissions:
       contents: write

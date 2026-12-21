@@ -62,6 +62,37 @@ function validateSchedule(parsed) {
   if (hashInput !== undefined && typeof hashInput !== 'string') throw new Error('Invalid schedule hash input');
 }
 
+// Check only the fields we publish, including unfamiliar keys and nested values.
+// Source HTML and the original literals used for hashing never leave the runner.
+function validatePublication({ fact, preset, attention, regionAffiliation }) {
+  const invalidLabel = value => value != null && typeof value !== 'string';
+  if (!['string', 'number'].includes(typeof fact.today) ||
+      !Number.isFinite(new Date(Number(fact.today) * 1000).getTime()) ||
+      [fact.update, preset?.updateFact, preset?.update, regionAffiliation].some(invalidLabel)) {
+    throw new Error('Invalid schedule header');
+  }
+  for (const labels of [preset?.sch_names, preset?.days, preset?.time_type]) {
+    if (labels != null && (!isObject(labels) || Object.values(labels).some(invalidLabel))) {
+      throw new Error('Invalid schedule labels');
+    }
+  }
+  const times = preset?.time_zone;
+  if (times != null && (!isObject(times) || Object.values(times).some(row =>
+    !Array.isArray(row) || typeof row[0] !== 'string' || invalidLabel(row[1])))) {
+    throw new Error('Invalid time columns');
+  }
+
+  const normalize = text => text.normalize('NFKC').toLowerCase().replace(/\p{Cf}/gu, '');
+  const text = normalize(JSON.stringify([fact, preset, attention, regionAffiliation]));
+  const link = /https?:|\/\/[^\s/]|(?:mailto|tel):|<\s*(?:a|link)\b[^>]*\bhref\s*=/;
+  const host = /[\p{L}\d][\p{L}\d-]{0,62}\.(?:[a-z]{2,63}|xn--[a-z\d-]+|укр)(?![\p{L}\d-])/u;
+  const address = /\b(?:\d{1,3}\.){3}\d{1,3}\b/;
+  const terms = normalize(process.env.RESTRICTED_SOURCE_TERMS || '').split(/[,\n]/).map(s => s.trim());
+  if (link.test(text) || host.test(text) || address.test(text) || terms.some(term => term && text.includes(term))) {
+    throw new Error('Restricted publication content');
+  }
+}
+
 function logFactSummary(regionId, fact) {
   const data = isObject(fact?.data) ? fact.data : {};
   const dayKeys = Object.keys(data).filter(day => /^\d+$/.test(day)).sort((a, b) => Number(a) - Number(b));
@@ -127,7 +158,7 @@ function buildOutput(regionId, affiliation, existing, parsed) {
   };
 }
 
-export function parseFile({ region, input, output, pretty }) {
+export function parseFile({ region, input, output, pretty, strict = false }) {
   const existing = loadExisting(output);
   function save(value) {
     const text = JSON.stringify(value, null, pretty ? 2 : undefined);
@@ -136,6 +167,10 @@ export function parseFile({ region, input, output, pretty }) {
   }
 
   function fail(code, message, skipInitial = false) {
+    if (strict) {
+      console.warn('[WARN] Regional schedule rejected (' + code + ')');
+      return false;
+    }
     console.warn(`[WARN] Parse failed for ${region} (${code})`);
     if (!existing && skipInitial) return;
     const base = existing || emptySchedule(region);
@@ -148,14 +183,15 @@ export function parseFile({ region, input, output, pretty }) {
     if (!fs.existsSync(input)) return fail(404, `Input not found: ${input}`);
     const plugin = getRegion(region);
     const html = fs.readFileSync(input, 'utf8');
-    let parsed;
+    let result;
     try {
-      parsed = plugin.parse(html, schedule);
+      const parsed = plugin.parse(html, schedule);
       validateSchedule(parsed);
+      result = buildOutput(region, plugin.affiliation, existing, parsed);
+      if (strict) validatePublication(result);
     } catch (error) {
       return fail(422, `${error.message} in ${input}`, plugin.skipInitialError);
     }
-    const result = buildOutput(region, plugin.affiliation, existing, parsed);
     const bytes = save(result);
     logFactSummary(region, result.fact);
     console.log(`[OK] Parsed ${region} → ${output} (bytes=${bytes})`);

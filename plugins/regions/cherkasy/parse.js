@@ -51,8 +51,8 @@ export default function parse(snapshot, schedule) {
       const next = parseDay(pending, schedule);
       days[tomorrow] = next.queues;
       if (next.latest.key > latest.key) latest = next.latest;
-    } catch (error) {
-      console.warn('[WARN] Skipping tomorrow: ' + error.message);
+    } catch {
+      console.warn('[WARN] Cherkasy schedule for tomorrow could not be parsed');
       failedDays.push(tomorrow);
     }
   }

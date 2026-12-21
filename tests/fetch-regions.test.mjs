@@ -29,7 +29,8 @@ test('mixed batch isolates the proxy, saves failed snapshots once and closes Chr
   const browser = t.mock.method(getRegion('kyiv'), 'fetch', async () => ({ ok: true, html: 'schedule' }));
   await fetchRegions({ sources, outputDir, env, launch });
   assert.equal(direct.mock.callCount(), 1);
-  assert.equal(direct.mock.calls[0].arguments[0].proxyUrl, 'private-proxy');
+  assert.equal(direct.mock.calls[0].arguments[0].proxyUrl, undefined);
+  assert.equal(typeof direct.mock.calls[0].arguments[0].request, 'function');
   assert.equal(direct.mock.calls[0].arguments[0].context, undefined);
   assert.equal(browser.mock.calls[0].arguments[0].proxyUrl, undefined);
   assert.equal(browser.mock.calls[0].arguments[0].context, context);
@@ -94,6 +95,44 @@ test('a matrix shard keeps the batch retry policy and passes only its regional p
   const plugin = t.mock.method(getRegion('poltava'), 'fetch', async () => ({ ok: false, html: 'snapshot' }));
   await fetchRegions({ sources, onlyRegion: 'poltava', outputDir, env });
   assert.equal(plugin.mock.callCount(), 1);
-  assert.equal(plugin.mock.calls[0].arguments[0].proxyUrl, 'proxy');
+  assert.equal(plugin.mock.calls[0].arguments[0].proxyUrl, undefined);
+  await assert.rejects(plugin.mock.calls[0].arguments[0].request('/'), /closed/);
   assert.deepEqual(env, { FETCH_BATCH: '1' });
+});
+
+test('a regional permission applies only to its own opted-in plugin and hides credentials', async t => {
+  const { request } = await import('playwright');
+  const outputDir = await workspace(t);
+  const env = {
+    POLTAVA_PROXY_ENABLED: 'true', POLTAVA_PROXY_URL: 'http://proxy.invalid:8080',
+    CHERKASY_PROXY_ENABLED: 'true', CHERKASY_PROXY_URL: 'http://disabled.invalid:8080',
+  };
+  const get = t.mock.fn(async () => ({ status: () => 200, text: async () => 'proxied' }));
+  const create = t.mock.method(request, 'newContext', async () => ({ get, dispose: async () => {} }));
+  t.mock.method(globalThis, 'fetch', async () => new Response('direct'));
+  for (const id of ['poltava', 'cherkasy']) {
+    t.mock.method(getRegion(id), 'fetch', async options => {
+      assert.equal(options.proxyUrl, undefined);
+      const response = await options.request('/daily', { route: 'proxy' });
+      return { ok: true, html: response.body };
+    });
+  }
+  await fetchRegions({ sources: { poltava: sources.poltava, cherkasy: 'https://example.invalid/news' }, outputDir, env });
+  assert.deepEqual(env, {});
+  assert.equal(create.mock.callCount(), 1);
+  assert.equal(create.mock.calls[0].arguments[0].proxy.server, 'http://proxy.invalid:8080');
+  assert.equal(await readFile(path.join(outputDir, 'poltava.html'), 'utf8'), 'proxied');
+  assert.equal(await readFile(path.join(outputDir, 'cherkasy.html'), 'utf8'), 'direct');
+});
+
+test('strict CI fetching rejects diagnostic HTML and redacts upstream failures', async t => {
+  const outputDir = await workspace(t);
+  const warn = t.mock.method(console, 'warn', () => {});
+  const env = { FETCH_STRICT: '1', MAX_FETCH_RETRY: '1' };
+  t.mock.method(getRegion('poltava'), 'fetch', async () => ({
+    ok: false, html: 'diagnostic', reason: 'sensitive response',
+  }));
+  await assert.rejects(fetchRegions({ sources, onlyRegion: 'poltava', outputDir, env }), /No valid snapshot/);
+  assert.doesNotMatch(JSON.stringify(warn.mock.calls), /sensitive/);
+  assert.deepEqual(await readdir(outputDir), []);
 });

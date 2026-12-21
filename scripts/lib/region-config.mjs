@@ -17,7 +17,7 @@ export function secretKeys(region) {
   if (!/^[A-Z][A-Z0-9_]*$/.test(prefix) || /^GITHUB(_|$)/.test(prefix)) {
     throw new Error('Invalid regional secret prefix');
   }
-  return { sourceKey: prefix + '_SOURCE', proxyKey: prefix + '_PROXY_URL' };
+  return { sourceKey: prefix + '_SOURCE', proxyKey: prefix + '_PROXY_URL', proxyFlag: prefix + '_PROXY_ENABLED' };
 }
 
 function regionIds(legacy) {

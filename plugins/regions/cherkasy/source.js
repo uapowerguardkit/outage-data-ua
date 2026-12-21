@@ -6,20 +6,21 @@ export function forDate(title, date) {
   return match && Number(match[1]) === day && ukMonthNumber(match[2]) === month;
 }
 
-async function getPage(url) {
-  const response = await fetch(url, { signal: AbortSignal.timeout(15_000), redirect: 'error' });
-  if (!response.ok) throw new Error('News request failed');
-  return response.text();
-}
-
 // Keep the DOM dependency local to this source. Archive only visible schedule text,
 // not page scripts, tracking parameters, social links or source addresses.
-export async function fetchNews({ url }) {
+export async function fetchNews({ url, request }) {
+  async function getPage(target) {
+    const { status, body } = await request(target);
+    if (status < 200 || status >= 300) throw new Error('News request failed');
+    return body;
+  }
+
   const { parseDocument, DomUtils: dom } = await import('htmlparser2');
   const hasClass = name => node => node.attribs.class?.split(/\s+/).includes(name);
   const text = node => node ? dom.textContent(node).replace(/\s+/g, ' ').trim() : '';
   const field = (root, name) => dom.findOne(hasClass(name), root.children);
   const dates = kyivDates();
+  const origin = new URL(url).origin;
   const index = parseDocument(await getPage(url));
   const entries = dom.findAll(hasClass('media-news-item'), index.children);
   const selected = new Map();
@@ -29,7 +30,7 @@ export async function fetchNews({ url }) {
     const date = dates.find(day => forDate(title, day));
     if (!date) continue;
     const target = new URL(link.attribs.href, url);
-    if (target.origin !== new URL(url).origin || !target.pathname.startsWith('/media/')) {
+    if (target.origin !== origin || !target.pathname.startsWith('/media/')) {
       throw new Error('Unexpected article link');
     }
     selected.set(target.href, { date, title, updated: text(field(item, 'media-news-date')) });

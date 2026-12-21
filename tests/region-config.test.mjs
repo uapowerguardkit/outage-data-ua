@@ -18,7 +18,7 @@ test('matrix derives keys without emitting secrets and restricts dispatch to kno
   assert.equal(matrix.find(row => row.region === 'poltava').usesProxy, true);
   assert.deepEqual(fetchMatrix({ REGION: 'kyiv-region' }), [{
     region: 'kyiv-region', browser: true, usesProxy: false, hasLegacy: false,
-    sourceKey: 'KYIV_REGION_SOURCE', proxyKey: 'KYIV_REGION_PROXY_URL',
+    sourceKey: 'KYIV_REGION_SOURCE', proxyKey: 'KYIV_REGION_PROXY_URL', proxyFlag: 'KYIV_REGION_PROXY_ENABLED',
   }]);
   assert.throws(() => fetchMatrix({ REGION: 'unregistered' }), /Unknown region/);
   assert.throws(() => fetchMatrix({ REGION_SOURCES_JSON: '{"../bad":"x"}' }), /Invalid region/);

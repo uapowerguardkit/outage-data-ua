@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import region from '../plugins/regions/cherkasy/index.js';
+import { createRegionalHttp } from '../scripts/lib/regional-http.mjs';
 import * as schedule from '../scripts/lib/schedule.js';
 
 const dates = ['2026-12-21', '2026-12-22'];
@@ -43,7 +44,15 @@ function mockNews(t, entries, pages) {
   });
 }
 
-const fetchNews = () => region.fetch({ url: 'https://example.invalid/media' });
+async function fetchNews() {
+  const url = 'https://example.invalid/media';
+  const http = createRegionalHttp({ source: url });
+  try {
+    return await region.fetch({ url, request: http.request });
+  } finally {
+    await http.close();
+  }
+}
 
 test('Cherkasy selects current announcements, deduplicates links and orders revisions by publication', async t => {
   const request = mockNews(t, [
@@ -53,6 +62,10 @@ test('Cherkasy selects current announcements, deduplicates links and orders revi
   const { ok, html } = await fetchNews();
   assert.equal(ok, true);
   assert.equal(request.mock.callCount(), 4);
+  for (const { arguments: [, options] } of request.mock.calls) {
+    assert.equal(options.method, 'GET');
+    assert.equal(options.redirect, 'error');
+  }
   assert.doesNotMatch(html, /example\.invalid|<strong>/);
   const { fact, attention, failedDays } = region.parse(html, schedule);
   assert.equal(fact.today, today);
@@ -68,6 +81,12 @@ test('Cherkasy selects current announcements, deduplicates links and orders revi
   assert.equal(hours[12], 'yes');
   assert.equal(hours[24], 'second');
   assert.equal(fact.data[tomorrow]['GPV6.2'][12], 'no');
+});
+
+test('Cherkasy rejects unsuccessful news lists before parsing articles', async t => {
+  const request = t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 503 }));
+  await assert.rejects(fetchNews(), /News request failed/);
+  assert.equal(request.mock.callCount(), 1);
 });
 
 test('Cherkasy applies revisions at exact half-hour boundaries and preserves earlier corrections', () => {

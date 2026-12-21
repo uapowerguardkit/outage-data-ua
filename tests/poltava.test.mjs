@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import * as poltava from '../plugins/regions/poltava/source.js';
 import parse from '../plugins/regions/poltava/parse.js';
+import { createRegionalHttp } from '../scripts/lib/regional-http.mjs';
 import * as schedule from '../scripts/lib/schedule.js';
 
 const parseSnapshot = html => parse(html, schedule);
@@ -154,6 +155,17 @@ test('broken schedule for tomorrow does not block today', async t => {
   }
 });
 
+test('a failed next day never logs text from the response', t => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const malformed = nextBody.replace(/(<td class="gpv-c[^"]*)gpv-s2/, '$1private-source-marker');
+  for (const broken of [tomorrow(malformed), tomorrow('', 'private-source-marker')]) {
+    const result = parseSnapshot(snapshot([today(body), broken]));
+    assert.deepEqual(result.failedDays, [tomorrowEpoch]);
+  }
+  assert.equal(warn.mock.callCount(), 2);
+  assert.doesNotMatch(JSON.stringify(warn.mock.calls.map(call => call.arguments)), /private-source-marker/);
+});
+
 test('notice for tomorrow is kept in attention without adding a day', () => {
   const { fact, attention, failedDays } = parseSnapshot(snapshot([today(body), tomorrow(notice)]));
   assert.deepEqual(Object.keys(fact.data), [todayEpoch]);
@@ -172,9 +184,19 @@ test('a schedule published the day before uses the effective date', () => {
   assert.equal(Object.keys(fact.data[tomorrowEpoch]).length, 12);
 });
 
+const baseUrl = 'https://example.invalid/';
+
+async function fetchDays({ proxyUrl, proxyEnabled, ...options }) {
+  const http = createRegionalHttp({ source: baseUrl, proxyUrl, proxyEnabled });
+  try {
+    return await poltava.fetchDays({ ...options, baseUrl, request: http.request });
+  } finally {
+    await http.close();
+  }
+}
+
 test('stalled requests and body reads are aborted independently', { timeout: 2000 }, async t => {
   const dates = ['14-12-2026', '15-12-2026'];
-  const baseUrl = 'https://example.invalid/';
   const signals = new Set();
   t.mock.method(globalThis, 'fetch', async (endpoint, options) => {
     const { signal } = options;
@@ -186,7 +208,7 @@ test('stalled requests and body reads are aborted independently', { timeout: 200
     if (endpoint.pathname === poltava.ENDPOINTS.emergency) return stall();
     return { status: 200, text: date === dates[0] ? async () => body : stall };
   });
-  const result = await poltava.fetchDays({ dates, baseUrl, timeoutMs: 30 });
+  const result = await fetchDays({ dates, timeoutMs: 30 });
   assert.equal(signals.size, 4);
   assert.deepEqual(result.days, [today(body), tomorrow('', 0)]);
   assert.deepEqual(result.unloading, [today('', 0), tomorrow('', 0)]);
@@ -195,10 +217,22 @@ test('stalled requests and body reads are aborted independently', { timeout: 200
   assert.deepEqual(failedDays, [tomorrowEpoch]);
 });
 
+test('Poltava uses direct requests by default even with a configured proxy URL', async t => {
+  const { request } = await import('playwright');
+  const create = t.mock.method(request, 'newContext', async () => { throw new Error('unexpected proxy'); });
+  const direct = t.mock.method(globalThis, 'fetch', async url => new Response(
+    url.pathname === poltava.ENDPOINTS.schedule ? body : '[]',
+  ));
+  const result = await fetchDays({ dates: ['14-12-2026'], proxyUrl: 'http://proxy.invalid:8080/' });
+  assert.equal(create.mock.callCount(), 0);
+  assert.equal(direct.mock.callCount(), 2);
+  assert.deepEqual(result.days, [today(body)]);
+  assert.deepEqual(result.unloading, [today('[]')]);
+});
+
 test('regional proxy uses a separate client and preserves the schedule on partial failure', async t => {
   const { request } = await import('playwright');
   const dates = ['14-12-2026', '15-12-2026'];
-  const baseUrl = 'https://example.invalid/';
   const proxyUrl = 'http://user:p%40ss@proxy.invalid:8080/';
   const direct = t.mock.method(globalThis, 'fetch', async () => { throw new Error('direct request'); });
   const dispose = t.mock.fn();
@@ -208,13 +242,16 @@ test('regional proxy uses a separate client and preserves the schedule on partia
   });
   const create = t.mock.method(request, 'newContext', async () => ({ post, dispose }));
   const warn = t.mock.method(console, 'warn', () => {});
-  const result = await poltava.fetchDays({ dates, baseUrl, proxyUrl, timeoutMs: 1500 });
+  const result = await fetchDays({ dates, proxyUrl, proxyEnabled: true, timeoutMs: 1500 });
+  assert.equal(create.mock.callCount(), 1);
   assert.deepEqual(create.mock.calls[0].arguments[0].proxy, {
     server: 'http://proxy.invalid:8080', username: 'user', password: 'p@ss',
   });
   assert.equal(post.mock.callCount(), 4);
   for (const { arguments: [url, options] } of post.mock.calls) {
     assert.equal(new URL(url).origin, new URL(baseUrl).origin);
+    assert.equal(options.headers.Referer, baseUrl);
+    assert.equal(options.headers['X-Requested-With'], 'XMLHttpRequest');
     assert.equal(options.timeout, 1500);
     assert.equal(options.maxRedirects, 0);
   }
@@ -226,11 +263,11 @@ test('regional proxy uses a separate client and preserves the schedule on partia
 });
 
 test('malformed proxy configuration fails safely without logging credentials', async t => {
+  const direct = t.mock.method(globalThis, 'fetch', async () => { throw new Error('direct request'); });
   const warn = t.mock.method(console, 'warn', () => {});
-  const result = await poltava.fetchDays({
-    baseUrl: 'https://example.invalid/', dates: ['14-12-2026'], proxyUrl: 'invalid-credential',
-  });
+  const result = await fetchDays({ dates: ['14-12-2026'], proxyUrl: 'invalid-credential', proxyEnabled: true });
   assert.deepEqual(result.days, [today('', 0)]);
-  assert.equal(warn.mock.callCount(), 1);
-  assert.doesNotMatch(warn.mock.calls[0].arguments.join(' '), /invalid-credential/);
+  assert.equal(direct.mock.callCount(), 0);
+  assert.ok(warn.mock.callCount() > 0);
+  assert.doesNotMatch(JSON.stringify(warn.mock.calls.map(call => call.arguments)), /invalid-credential/);
 });
