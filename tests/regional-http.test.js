@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { request as playwright } from 'playwright';
+import { createRegionalHttp } from '../scripts/lib/regional-http.js';
+
+const source = 'https://example.invalid/schedule';
+const proxyUrl = 'http://proxy.invalid:8080';
+
+test('proxy routing needs both an explicit request and a maintainer grant', async t => {
+  const direct = t.mock.method(globalThis, 'fetch', async () => new Response('direct'));
+  const get = t.mock.fn(async () => ({ status: () => 200, text: async () => 'proxy' }));
+  const dispose = t.mock.fn();
+  const create = t.mock.method(playwright, 'newContext', async () => ({ get, dispose }));
+  const disabled = createRegionalHttp({ source, proxyUrl });
+  assert.equal((await disabled.request('/x', { route: 'proxy' })).body, 'direct');
+  assert.equal(create.mock.callCount(), 0);
+  await disabled.close();
+
+  const http = createRegionalHttp({ source, proxyUrl, proxyEnabled: true });
+  assert.equal((await http.request('/x')).body, 'direct');
+  assert.equal((await http.request('/x', { route: 'direct' })).body, 'direct');
+  assert.equal(create.mock.callCount(), 0);
+  for (const call of direct.mock.calls) assert.equal(call.arguments[1].redirect, 'error');
+  assert.equal((await http.request('/x', { route: 'proxy' })).body, 'proxy');
+  assert.equal(get.mock.calls[0].arguments[1].maxRedirects, 0);
+  await http.close();
+  await http.close();
+  assert.equal(dispose.mock.callCount(), 1);
+  await assert.rejects(http.request('/x'), /closed/);
+});
+
+test('a scoped client rejects other origins, credentials, overrides and unbounded timeouts before I/O', async t => {
+  const create = t.mock.method(playwright, 'newContext', async () => assert.fail('unexpected proxy'));
+  const direct = t.mock.method(globalThis, 'fetch', async () => assert.fail('unexpected direct request'));
+  const http = createRegionalHttp({ source, proxyUrl, proxyEnabled: true });
+  const route = 'proxy';
+  for (const url of ['//elsewhere.invalid/', 'http://example.invalid/', 'https://example.invalid:8443/',
+    'https://user@example.invalid/', 'file:///tmp/test', 'https://example.invalid.elsewhere.invalid/']) {
+    await assert.rejects(http.request(url, { route }), /destination/);
+  }
+  for (const key of ['Host', 'proxy-authorization', 'Proxy-Connection']) {
+    await assert.rejects(http.request('/', { route, headers: { [key]: 'override' } }), /header/);
+  }
+  await assert.rejects(http.request('/', { route, method: 'CONNECT' }), /method/);
+  await assert.rejects(http.request('/', { route, timeoutMs: 0 }), /timeout/);
+  await assert.rejects(http.request('/', { route, timeoutMs: 60_001 }), /timeout/);
+  await assert.rejects(http.request('/', { route: 'other' }), /route/);
+  assert.equal(create.mock.callCount() + direct.mock.callCount(), 0);
+  await http.close();
+});
+
+test('a failing or missing proxy does not leak configuration or retry directly', async t => {
+  const direct = t.mock.method(globalThis, 'fetch', async () => assert.fail('direct fallback'));
+  const get = t.mock.fn(async () => { throw new Error(proxyUrl); });
+  const create = t.mock.method(playwright, 'newContext', async () => ({ get, dispose: async () => {} }));
+  const http = createRegionalHttp({ source, proxyUrl, proxyEnabled: true });
+  const route = 'proxy';
+  const result = await Promise.allSettled(Array.from({ length: 17 }, () => http.request('/', { route })));
+  assert.equal(create.mock.callCount(), 1);
+  assert.equal(get.mock.callCount(), 16);
+  assert.ok(result.every(item => item.status === 'rejected' && !item.reason.message.includes('invalid')));
+  assert.match(result.at(-1).reason.message, /limit/);
+  const missing = createRegionalHttp({ source, proxyEnabled: true });
+  await assert.rejects(missing.request('/', { route }), /unavailable/);
+  assert.equal(direct.mock.callCount(), 0);
+  await Promise.all([http.close(), missing.close()]);
+});

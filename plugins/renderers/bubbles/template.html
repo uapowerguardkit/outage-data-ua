@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <title>Погодинний графік відключень</title>
+  <link rel="stylesheet" href="../../../node_modules/@fontsource-variable/onest/index.css">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="render.js"></script>
+</head>
+<body>
+  <main id="bubbles" class="container" data-schedule-root>
+    <header>
+      <div>
+        <div id="region"></div>
+        <h1></h1>
+      </div>
+      <div class="details">
+        <div id="date"></div>
+        <div id="duration"></div>
+      </div>
+    </header>
+    <div class="hint">у клітинках — часові проміжки · червоним — відключення</div>
+    <div class="hours"></div>
+    <footer>
+      <span class="on">світло є</span>
+      <span class="off">світла немає</span>
+      <span class="half">пів години</span>
+      <span class="possible" hidden>можливе відключення</span>
+      <span class="unknown" hidden>немає даних</span>
+    </footer>
+  </main>
+  <template id="hour">
+    <div class="hour">
+      <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M13 2 4 14h8l-1 8 9-12h-8Z"/>
+        <path class="slash" d="m3 3 18 18"/>
+      </svg>
+      <time></time>
+    </div>
+  </template>
+</body>
+</html>

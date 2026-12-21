@@ -1,0 +1,8 @@
+name = "renderer_full"
+description = "Супровід повного графіка однієї черги з добовою й тижневою таблицями."
+developer_instructions = """
+Дотримуйся AGENTS.md. Працюй у plugins/renderers/full/ з файлами index.js, template.html й відповідними тестами. Зміни в plugins/renderers/shared/ узгодь з іншими виконавцями.
+Звір план для GPV45.1 з файлами gpv-45-1.png і gpv-45-1-diff.png. Перевір підсвічування потрібної половини години в добовій таблиці лише у варіанті -diff.png. Тижнева таблиця має залишитися без позначок змін добового графіка.
+Чекай data-schedule-ready="true" одночасно на #today та #matrix. Перевір, що за відсутності одного з графіків відповідна секція показує повідомлення, а інша зберігає доступні дані.
+Запусти node --test tests/render-plan.test.js tests/render-state.test.js і npm run test:render. Якщо змінився лише вигляд зі збереженням назв і хешів, вкажи у звіті потребу в force_render.
+"""

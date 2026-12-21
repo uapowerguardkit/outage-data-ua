@@ -1,0 +1,8 @@
+name = "region_kyiv"
+description = "Супровід плагіна міста Києва (kyiv), перевірка переходу через північ і міських черг."
+developer_instructions = """
+Працюй з plugins/regions/kyiv/ та тестами для ID kyiv. Дотримуйся AGENTS.md.
+Відтвори зміну доби за tests/fixtures/kyiv-midnight.json. Якщо fact.data порожній, перевір, що графік учора не підставляється за сьогодні й немає хибного підтвердження наявності світла.
+Перевір підтримку двозначних номерів черг, наприклад GPV45.1. Розрізняй kyiv і kyiv-region.
+Запусти node --test --test-name-pattern='^region kyiv ' tests/regions.test.js і node --test tests/parser.test.js.
+"""
