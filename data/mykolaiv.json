@@ -1,6 +1,6 @@
 {
   "regionId": "mykolaiv",
-  "lastUpdated": "2026-12-21T18:33:51.215Z",
+  "lastUpdated": "2026-12-21T19:40:48.506Z",
   "fact": {
     "data": {
       "1797804000": {
@@ -235,8 +235,8 @@
           "20": "maybe",
           "21": "yes",
           "22": "yes",
-          "23": "second",
-          "24": "first"
+          "23": "maybe",
+          "24": "maybe"
         },
         "GPV5.2": {
           "1": "maybe",
@@ -287,8 +287,8 @@
           "20": "maybe",
           "21": "yes",
           "22": "yes",
-          "23": "second",
-          "24": "first"
+          "23": "maybe",
+          "24": "maybe"
         },
         "GPV6.2": {
           "1": "maybe",
@@ -313,8 +313,8 @@
           "20": "maybe",
           "21": "yes",
           "22": "yes",
-          "23": "second",
-          "24": "first"
+          "23": "maybe",
+          "24": "maybe"
         }
       },
       "1797890400": {
@@ -917,12 +917,12 @@
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-21T18:33:51.215Z",
-    "attempt": 1
+    "at": "2026-12-21T19:40:48.506Z",
+    "attempt": 2
   },
   "meta": {
     "schemaVersion": "1.0.0",
-    "contentHash": "4daf3b9708ca2698c472f904eb203e2865a032758df3a400512def285b7f2a76",
+    "contentHash": "1bbf9eda110f18305e02f270e1615f4fc48ec1a5a1450484b31d253684a5ad02",
     "attentionHash": null
   },
   "regionAffiliation": "Миколаївська область"
