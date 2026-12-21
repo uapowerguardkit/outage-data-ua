@@ -1,6 +1,6 @@
 {
   "regionId": "odesa",
-  "lastUpdated": "2026-12-21T11:26:09.721Z",
+  "lastUpdated": "2026-12-21T14:11:25.630Z",
   "fact": {
     "data": {
       "1797804000": {
@@ -2697,21 +2697,19 @@
     },
     "updateFact": "21.12.2026 11:41"
   },
-  "attention": {
-    "text": "Ми проводимо технічні роботи, деякі сервіси тимчасово недоступні. Повідомляйте про відсутність світла в чат-боті Viber або Telegram"
-  },
+  "attention": null,
   "lastUpdateStatus": {
-    "status": "error",
-    "ok": false,
-    "code": 422,
-    "message": "Marker `DisconSchedule.fact =` not found in /home/runner/work/outage-data-ua/outage-data-ua/outputs/odesa.html",
-    "at": "2026-12-21T14:06:14.572Z",
-    "attempt": 64353
+    "status": "parsed",
+    "ok": true,
+    "code": 200,
+    "message": null,
+    "at": "2026-12-21T14:11:25.630Z",
+    "attempt": 64354
   },
   "meta": {
     "schemaVersion": "1.0.0",
     "contentHash": "4590494326d0f513713624f4e318f2d0eedd8478c57873e8c25160f9b27c6512",
-    "attentionHash": "28467b66624af88f197c634e6d3e6c43c8438f290e0c5fcba88e5fa8155960d9"
+    "attentionHash": null
   },
   "regionAffiliation": "Одеса та обл."
 }
