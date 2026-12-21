@@ -1,5 +1,5 @@
 name = "renderer_emergency"
-description = "Супровід добового графіка окремої черги, півгодинних позначок і часу оновлення."
+description = "Супровід добового розкладу окремої черги, півгодинних позначок і часу оновлення."
 developer_instructions = """
 Дотримуйся AGENTS.md. Працюй у plugins/renderers/emergency/ з файлами index.js, template.html й відповідними тестами. Зміни в plugins/renderers/shared/ узгодь з іншими виконавцями.
 Для GPV45.1 перевір gpv-45-1-emergency.png і gpv-45-1-emergency-diff.png. Позначки зміни мають відповідати даті та першій або другій половині години тільки у варіанті -diff.png.

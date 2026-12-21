@@ -12,10 +12,15 @@ function parseRow(value, schedule) {
   return schedule.outageSlots(intervals);
 }
 
+// Incoming announcements can retain the original heading in the archive.
+function scheduleText(html, schedule) {
+  return schedule.textFromHtml(html).replace(/^Графік (?=погодинних відключень на )/u, 'Розклад ');
+}
+
 function edition(text, date, schedule) {
   const [header, stamp, ...rows] = text.split('\n');
   const label = date.split('-').reverse().join('.');
-  if (header !== 'Графік погодинних відключень на ' + label || rows.length !== 12) {
+  if (header !== 'Розклад погодинних відключень на ' + label || rows.length !== 12) {
     throw new Error('Expected a complete schedule for the requested date');
   }
   const match = /^Інформація станом на ([01]\d|2[0-3]):([0-5]\d) (\d{2})\.(\d{2})\.(\d{4})$/u.exec(stamp);
@@ -39,7 +44,7 @@ function edition(text, date, schedule) {
 // Later editions can omit elapsed outages. Rebuild today's timeline starting
 // from the first published edition, using the explicit current tab as the cutoff.
 function currentDay(html, items, today, schedule) {
-  const current = schedule.textFromHtml(html);
+  const current = scheduleText(html, schedule);
   const latest = edition(current, today, schedule);
   const label = today.split('-').reverse().join('.');
   const heading = current.split('\n')[0];
@@ -47,7 +52,7 @@ function currentDay(html, items, today, schedule) {
   for (const tab of items) {
     for (const entry of tab.children ?? []) {
       if (!entry.rawHtml?.includes(label)) continue;
-      const text = schedule.textFromHtml(entry.rawHtml);
+      const text = scheduleText(entry.rawHtml, schedule);
       if (text.split('\n', 1)[0] !== heading) continue;
       const revision = edition(text, today, schedule);
       if (revision.key > latest.key) throw new Error('Outdated current schedule');
@@ -80,7 +85,7 @@ export default function parse(snapshot, schedule, now = Date.now()) {
   if (next.length > 1) failedDays.push(tomorrow);
   else if (next[0]?.rawHtml?.trim()) {
     try {
-      const pending = edition(schedule.textFromHtml(next[0].rawHtml), tomorrow, schedule);
+      const pending = edition(scheduleText(next[0].rawHtml, schedule), tomorrow, schedule);
       days[tomorrow] = pending.queues;
       if (pending.key > latest.key) latest = pending;
     } catch {

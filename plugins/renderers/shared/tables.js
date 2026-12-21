@@ -80,7 +80,7 @@ export function renderTable(table, preset, rows, { splitCorner = false, missing,
     row.append(element('th', label));
     row.dataset.scheduleStatus = scheduleStatus(schedule, keys);
     if (row.dataset.scheduleStatus === 'missing') {
-      const cell = element('th', 'Дані графіка відсутні', 'schedule-missing');
+      const cell = element('th', 'Дані розкладу відсутні', 'schedule-missing');
       cell.colSpan = keys.length;
       row.append(cell);
     } else {

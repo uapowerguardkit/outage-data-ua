@@ -19,7 +19,7 @@ const nextBody = body.replace('14 грудня 2026 року', '15 грудня 
 const firstRow = body.match(/<tr[^>]*>\s*<td class="gpv-q"[^>]*>1\.1<\/td>[\s\S]*?<\/tr>/)[0];
 const duplicate = body.replace(firstRow, firstRow + firstRow.replace(/gpv-s[123]\b/g, 'gpv-s2'));
 // What the source returns while only an announcement is published.
-const notice = '<div class="gpvinfodetail">Графік погодинних відключень буде опубліковано пізніше.</div>';
+const notice = '<div class="gpvinfodetail">Розклад погодинних відключень буде опубліковано пізніше.</div>';
 const brokenTable = body.replace(/(<td class="gpv-c[^"]*)gpv-s2/, '$1gpv-s9');
 const withoutQueue = body.replace(/(<td class="gpv-q"[^>]*>\s*)6\.2/g, '$1');
 const withoutUpdateTime = body.replace(/Оновлено:[^<]*/, '');
@@ -64,7 +64,7 @@ test('emergency schedule (ГАВ) is reported first in attention', () => {
     { unloaddata: '14-12-2026', beginhour: 0, beginminute: 0, unloadingtypeid: 5 },
   ]))];
   const { attention } = parseSnapshot(snapshot([today(body)], unloading));
-  assert.equal(attention.split('\n')[0], '14.12.2026 з 07:05 в Полтавській області застосований графік аварійного відключення (ГАВ).');
+  assert.equal(attention.split('\n')[0], '14.12.2026 з 07:05 у Полтавській області діє розклад аварійних відключень (ГАВ).');
 });
 
 test('missing update time is null rather than the fetch time', () => {

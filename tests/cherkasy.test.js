@@ -7,7 +7,7 @@ import * as schedule from '../scripts/lib/schedule.js';
 const dates = ['2026-12-21', '2026-12-22'];
 const today = Date.parse('2026-12-20T22:00:00Z') / 1000;
 const tomorrow = String(today + 86400);
-const title = day => `Графік погодинних відключень (ГПВ) на ${day} грудня`;
+const title = day => `Розклад погодинних відключень (ГПВ) на ${day} грудня`;
 const rows = ranges => Array.from({ length: 12 }, (_, i) =>
   `${Math.floor(i / 2) + 1}.${i % 2 + 1}: ${ranges}`);
 const original = {

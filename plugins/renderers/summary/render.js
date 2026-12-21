@@ -41,15 +41,15 @@ const badge = card.querySelector('.group-badge-left');
 badge.textContent = group;
 if (region) card.querySelector('.summary-title').replaceChildren(badge, ' ' + region);
 const date = formatUkDate(epoch);
-card.querySelector('.summary-date').textContent = date ? date + ',' : 'Дата графіка невідома';
+card.querySelector('.summary-date').textContent = date ? date + ',' : 'Дата розкладу невідома';
 
 if (status !== 'complete') {
-  showStatus(status === 'missing' ? 'Дані графіка відсутні' : 'Дані графіка неповні', '?', 'badge-unknown');
+  showStatus(status === 'missing' ? 'Дані розкладу відсутні' : 'Дані розкладу неповні', '?', 'badge-unknown');
 } else if (hours.every(state => state === 'yes')) {
   showStatus('світло буде весь день', 'ON', 'badge-on', []);
 } else {
   const intervals = intervalsFor(hours);
-  const text = intervals.length ? 'світло буде відсутнє' : 'Відключень за даними графіка не очікується';
+  const text = intervals.length ? 'світло буде відсутнє' : 'За розкладом відключень не очікується';
   const lines = intervals.map(([start, end]) => `з ${time(start)} до ${time(end)}`);
   showStatus(text, 'OFF', 'legend-box state-no badge-off', lines.length ? lines : ['—']);
 }

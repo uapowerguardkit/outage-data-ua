@@ -65,7 +65,7 @@ function emergencyText(entries) {
       if (Number(item?.unloadingtypeid) !== 1) continue;
       const date = String(item.unloaddata || '').replace(/-/g, '.');
       const time = `${pad2(item.beginhour ?? 0)}:${pad2(item.beginminute ?? 0)}`;
-      lines.push(`${date} з ${time} в Полтавській області застосований графік аварійного відключення (ГАВ).`);
+      lines.push(`${date} з ${time} у Полтавській області діє розклад аварійних відключень (ГАВ).`);
     }
   }
   return lines;

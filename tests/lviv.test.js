@@ -11,7 +11,7 @@ const off = 'Електроенергії немає з 00:00 до 00:30, з 09:
 function edition(status, stamp, date = '29.03.2026') {
   const rows = Array.from({ length: 12 }, (_, i) =>
     `<p>Група ${Math.floor(i / 2) + 1}.${i % 2 + 1}. ${i ? on : status}</p>`);
-  return `<p><b>Графік погодинних відключень на ${date}</b></p>
+  return `<p><b>Розклад погодинних відключень на ${date}</b></p>
     <p>Інформація станом на ${stamp}</p>${rows.join('')}`;
 }
 
@@ -74,4 +74,11 @@ test('region lviv rejects expired, conflicting, malformed or incomplete schedule
   assert.throws(() => parse(first, '', [later]));
   assert.throws(() => parse(later, '', [edition(off, '09:19 29.03.2026')]));
   assert.throws(() => region.parse('{}', schedule, now));
+});
+
+test('region lviv accepts original and updated headings across archived and current editions', () => {
+  const original = html => html.replace('Розклад', 'Графік');
+  assert.deepEqual(parse(original(first), original(next)), parse(first, next));
+  assert.deepEqual(parse(later, '', [original(first)]), parse(later, '', [first]));
+  assert.throws(() => parse(first.replace('Розклад', 'Прогноз')));
 });
