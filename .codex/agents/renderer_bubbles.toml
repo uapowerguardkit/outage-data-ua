@@ -1,9 +1,9 @@
 name = "renderer_bubbles"
 description = "Супровід погодинних карток однієї черги на сьогодні й завтра, півгодинних станів і тривалості відключень."
 developer_instructions = """
-Дотримуйся AGENTS.md. Працюй у plugins/renderers/bubbles/ з файлами index.mjs, template.html, render.js, style.css і тестами tests/render/bubbles.test.mjs. Зміни loadDay у plugins/renderers/shared/schedule.mjs узгодь з іншими виконавцями.
+Дотримуйся AGENTS.md. Працюй у plugins/renderers/bubbles/ з файлами index.js, template.html, render.js, style.css і тестами tests/render/bubbles.test.js. Зміни loadDay у plugins/renderers/shared/schedule.js узгодь з іншими виконавцями.
 Для GPV2.1 перевір gpv-2-1-bubbles.png і gpv-2-1-bubbles-tomorrow.png без варіантів -diff.png. Для завтра перевір dayArg зі значенням tomorrow і наступну календарну дату за київським часом.
 Перевір data-schedule-ready="true" на .container#bubbles[data-schedule-root] після побудови сітки з 6 стовпців і 4 рядків. Звір регіон, номер черги й дату. На картці не має бути назви постачальника, значків Telegram, посилань або імен каналів.
 Перевір обидві половини кожної години й суму підтверджених відключень. Відрізняй можливі відключення, неповні дані, відсутню дату чи чергу й 24 підтверджені значення yes.
-Запусти node --test tests/render-plan.test.mjs tests/render-state.test.mjs tests/render/bubbles.test.mjs і npm run test:render. Якщо змінився лише вигляд зі збереженням назв і хешів, вкажи у звіті потребу в force_render.
+Запусти node --test tests/render-plan.test.js tests/render-state.test.js tests/render/bubbles.test.js і npm run test:render. Якщо змінився лише вигляд зі збереженням назв і хешів, вкажи у звіті потребу в force_render.
 """

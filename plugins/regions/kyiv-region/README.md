@@ -9,6 +9,6 @@
 Запускайте команди з кореня репозиторію. Профіль агента — [`region_kyiv_region`](../../../.codex/agents/region_kyiv_region.toml).
 
 ```sh
-node --test --test-name-pattern='^region kyiv-region ' tests/regions.test.mjs
-node --test tests/parser.test.mjs
+node --test --test-name-pattern='^region kyiv-region ' tests/regions.test.js
+node --test tests/parser.test.js
 ```

@@ -1,6 +1,6 @@
-import { dayEpoch, formatUkDate, loadSchedule } from '../shared/schedule.mjs';
-import { renderHeader } from '../shared/header.mjs';
-import { groupRows, renderTable } from '../shared/tables.mjs';
+import { dayEpoch, formatUkDate, loadSchedule } from '../shared/schedule.js';
+import { renderHeader } from '../shared/header.js';
+import { groupRows, renderTable } from '../shared/tables.js';
 
 const input = await loadSchedule();
 const { fact, preset } = input.data;

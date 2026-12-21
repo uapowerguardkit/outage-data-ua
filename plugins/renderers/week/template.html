@@ -21,9 +21,9 @@
     </div>
   </div>
   <script type="module">
-    import { loadSchedule } from '../shared/schedule.mjs';
-    import { renderHeader } from '../shared/header.mjs';
-    import { renderWeek } from '../shared/tables.mjs';
+    import { loadSchedule } from '../shared/schedule.js';
+    import { renderHeader } from '../shared/header.js';
+    import { renderWeek } from '../shared/tables.js';
 
     const input = await loadSchedule();
     renderHeader(input);

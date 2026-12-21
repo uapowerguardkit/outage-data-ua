@@ -59,7 +59,7 @@ jobs:
           REGION: ${{ inputs.region }}
           REGION_SOURCES_JSON: ${{ secrets.REGION_SOURCES_JSON }}
         run: |
-          matrix=$(node scripts/list_regions.mjs --matrix)
+          matrix=$(node scripts/list-regions.js --matrix)
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
   fetch:
@@ -125,7 +125,7 @@ jobs:
           REGION_PROXY_URL: ${{ matrix.usesProxy && vars[matrix.proxyFlag] == 'true' && secrets[matrix.proxyKey] || '' }}
           FETCH_STRICT: '1'
           FETCH_BATCH: ${{ inputs.region == '' && '1' || '0' }}
-        run: node scripts/fetch_regions_playwright.mjs
+        run: node scripts/fetch-regions.js
 
       # Parse on the fetch runner. Raw HTML must never be uploaded.
       - name: Normalize the regional schedule
@@ -134,7 +134,7 @@ jobs:
           REGION: ${{ matrix.region }}
           RESTRICTED_SOURCE_TERMS: ${{ secrets.RESTRICTED_SOURCE_TERMS }}
         run: |
-          node scripts/parse_fact.js --strict --pretty --region "$REGION" \
+          node scripts/parse-fact.js --strict --pretty --region "$REGION" \
             --in "outputs/$REGION.html" --out "data/$REGION.json"
 
       - name: Share only the normalized schedule
@@ -170,7 +170,7 @@ jobs:
         if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: node_modules/.bin/playwright install --only-shell chromium
       - name: Test data and browser plugins
-        run: node --test tests/*.test.mjs tests/render/*.test.mjs
+        run: npm run test:all
 
   fetch-and-parse:
     name: Verify schedules and plan updates
@@ -205,7 +205,7 @@ jobs:
         env:
           CANDIDATE_DATA_DIR: candidate-data
           FORCE_RENDER: ${{ inputs.force_render }}
-        run: node scripts/plan_render.mjs
+        run: node scripts/plan-render.js
 
       - name: Upload JSON data as artifact
         if: steps.plan-render.outputs.updates != '[]'
@@ -269,7 +269,7 @@ jobs:
           path: candidate-data/
 
       - name: Render images for ${{ matrix.region }}
-        run: node scripts/batch_render.mjs --region "$REGION" --output-dir "$RENDER_OUTPUT"
+        run: node scripts/batch-render.js --region "$REGION" --output-dir "$RENDER_OUTPUT"
 
       - name: Compress images with pngquant
         shell: bash
@@ -283,7 +283,7 @@ jobs:
             echo "Some PNGs retained their original quality or size."
 
       - name: Verify all expected PNGs and stamp render state
-        run: node scripts/plan_render.mjs --stamp
+        run: node scripts/plan-render.js --stamp
 
       - name: Upload images as artifact
         uses: actions/upload-artifact@v4
@@ -340,7 +340,7 @@ jobs:
 
       # Run even if all render artifacts are missing. Unverified regions stay untouched.
       - name: Apply only complete regional snapshots
-        run: node scripts/plan_render.mjs --apply
+        run: node scripts/plan-render.js --apply
 
       - name: Preview the single publication outside main
         if: github.ref != 'refs/heads/main'

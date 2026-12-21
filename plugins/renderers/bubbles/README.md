@@ -7,7 +7,7 @@
 | Сьогодні | `gpv-2-1-bubbles.png` |
 | Завтра | `gpv-2-1-bubbles-tomorrow.png` |
 
-[Рендерер](render.js) отримує регіон, номер черги, дату й 24 години через [`loadDay()`](../shared/schedule.mjs). Номер береться з ключа черги. У заголовку показуємо лише регіон без назви постачальника. Картка не містить реклами, підпису бота чи шару `diff`.
+[Рендерер](render.js) отримує регіон, номер черги, дату й 24 години через [`loadDay()`](../shared/schedule.js). Номер береться з ключа черги. У заголовку показуємо лише регіон без назви постачальника. Картка не містить реклами, підпису бота чи шару `diff`.
 
 Ліва половина комірки відповідає першим 30 хвилинам, права — другим. Зелений колір означає наявність світла за графіком, червоний — відключення, бурштиновий — можливе відключення. У підсумку враховуємо лише червоні половини. Сірий позначає невідомий проміжок. Якщо бракує даних, картка повідомляє про це замість підсумку.
 
@@ -16,9 +16,9 @@
 Запустіть із кореня репозиторію. Для наступної доби додайте `--day tomorrow` і змініть шлях результату.
 
 ```sh
-node scripts/render_png.mjs --html plugins/renderers/bubbles/template.html \
+node scripts/render-png.js --html plugins/renderers/bubbles/template.html \
   --json data/kyiv-region.json --gpv GPV2.1 --scale 1 --out outputs/bubbles.png
-node --test tests/render/bubbles.test.mjs tests/render-plan.test.mjs
+node --test tests/render/bubbles.test.js tests/render-plan.test.js
 ```
 
-[Профіль супроводу](../../../.codex/agents/renderer_bubbles.toml) · [Стилі](style.css) · [План генерації](index.mjs)
+[Профіль супроводу](../../../.codex/agents/renderer_bubbles.toml) · [Стилі](style.css) · [План генерації](index.js)

@@ -1,4 +1,4 @@
-import { formatUkDate, loadDay } from '../shared/schedule.mjs';
+import { formatUkDate, loadDay } from '../shared/schedule.js';
 
 function intervalsFor(hours) {
   const intervals = [];

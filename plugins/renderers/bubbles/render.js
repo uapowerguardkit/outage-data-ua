@@ -1,4 +1,4 @@
-import { loadDay } from '../shared/schedule.mjs';
+import { loadDay } from '../shared/schedule.js';
 
 const halves = new Map([
   ['yes', ['on', 'on']],

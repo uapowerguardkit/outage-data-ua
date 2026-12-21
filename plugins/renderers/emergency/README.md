@@ -5,8 +5,8 @@
 Рядок за сьогодні залишається видимим, навіть якщо джерело ще не опублікувало дані. Після півночі перевірте, що в таблиці `#today` немає вчорашнього графіка під сьогоднішньою датою.
 
 ```sh
-node scripts/render_png.mjs --html plugins/renderers/emergency/template.html \
+node scripts/render-png.js --html plugins/renderers/emergency/template.html \
   --json tests/fixtures/kyiv-midnight.json --gpv GPV45.1 --out outputs/emergency.png
 ```
 
-[План генерації](index.mjs) · [Тести](../../../tests/render/schedules.test.mjs) · [Профіль супроводу](../../../.codex/agents/renderer_emergency.toml)
+[План генерації](index.js) · [Тести](../../../tests/render/schedules.test.js) · [Профіль супроводу](../../../.codex/agents/renderer_emergency.toml)
