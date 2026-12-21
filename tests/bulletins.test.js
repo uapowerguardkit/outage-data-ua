@@ -41,6 +41,14 @@ for (const { plugin, today, tomorrow, row } of [
     assert.throws(() => plugin.parse(html, schedule, now + 2 * 86400000), /Missing schedule/);
   });
 
+  test('region ' + plugin.id + ' keeps a time-prefixed correction even when it is incomplete', () => {
+    const earlier = post(today, rows);
+    const correction = entries => post(today, entries, '17:00').replace('ГПВ ', '17:00 ГПВ ');
+    assert.deepEqual(parse(earlier + correction(rows)), parse(post(today, rows, '17:00')));
+    assert.throws(() => parse(earlier + correction(rows.slice(1))), /Incomplete bulletin/);
+    assert.throws(() => parse(earlier + correction(['08:00–10:00', ...rows])), /Unexpected bulletin line/);
+  });
+
   test('region ' + plugin.id + ' rejects a bad correction instead of silently using previous rows', () => {
     const valid = post(today, rows);
     for (const bad of [rows.slice(1), [...rows, rows[1]], [rows[1], ...rows.slice(1)]]) {
@@ -64,4 +72,23 @@ test('region kharkiv respects an explicit year in the announcement', () => {
   const rows = Array.from({ length: 12 }, (_, i) => Math.floor(i / 2 + 1) + '.' + (i % 2 + 1) + ' 02:30-10:00');
   assert.throws(() => kharkiv.parse(post('31 грудня 2025', rows), schedule, now));
   assert.doesNotThrow(() => kharkiv.parse(post('31 грудня 2026', rows), schedule, now));
+});
+
+test('region kirovohrad accepts a leading date on either heading line and rejects a date among queues', () => {
+  const rows = Array.from({ length: 12 }, (_, i) => 'Черга ' + (1 + Math.floor(i / 2)) + '.' + (1 + i % 2) + ': 04-05:30');
+  const parse = html => kirovohrad.parse(html, schedule, now);
+  const current = post('31.12.2026', rows);
+  const next = post('01.01.2027', rows, '17:00');
+  const expected = parse(current + next);
+  assert.equal(expected.failedDays.length, 0);
+  assert.equal(expected.fact.data[expected.fact.today + 86400]['GPV6.2'][6], 'first');
+  const dated = next.replace('ГПВ 01.01.2027', '01.01.2027 діятимуть ГПВ');
+  assert.deepEqual(parse(current + dated), expected);
+  const previous = post('01.01.2027', rows);
+  assert.deepEqual(parse(current + previous + dated.replace('2027 ', '2027, ')), expected);
+  assert.deepEqual(parse(current + next.replace('ГПВ ', 'ГПВ<br>')), expected);
+  assert.deepEqual(parse(dated.replace('01.01.2027', '31.12.2026')), parse(post('31.12.2026', rows, '17:00')));
+  for (const invalid of ['31.12.2026 ГПВ', '07:00-09:00', '1.1: 06-08']) {
+    assert.throws(() => parse(post('31.12.2026', [rows[0], invalid, ...rows.slice(1)])));
+  }
 });
