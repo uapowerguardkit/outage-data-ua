@@ -1,6 +1,6 @@
 {
   "regionId": "kirovohrad",
-  "lastUpdated": "2026-12-22T04:15:52.366Z",
+  "lastUpdated": "2026-12-22T04:25:54.283Z",
   "fact": {
     "data": {
       "1797890400": {
@@ -194,7 +194,7 @@
           "5": "yes",
           "6": "yes",
           "7": "yes",
-          "8": "no",
+          "8": "yes",
           "9": "yes",
           "10": "yes",
           "11": "no",
@@ -318,7 +318,7 @@
         }
       }
     },
-    "update": "22.12.2026 06:11",
+    "update": "22.12.2026 06:22",
     "today": 1797890400
   },
   "preset": {
@@ -595,7 +595,7 @@
         "7": {}
       }
     },
-    "updateFact": "22.12.2026 06:11"
+    "updateFact": "22.12.2026 06:22"
   },
   "attention": null,
   "lastUpdateStatus": {
@@ -603,12 +603,12 @@
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-22T04:15:52.366Z",
-    "attempt": 7
+    "at": "2026-12-22T04:25:54.283Z",
+    "attempt": 8
   },
   "meta": {
     "schemaVersion": "1.0.0",
-    "contentHash": "c293c7fd1b4a150632c496a3c995c7206b5b1c26aa5fd0f057ec0f5367d2290c",
+    "contentHash": "559809dff431a8247d9ed2fd1800a42ffa37524ccd2b856e4cc23a8b90025626",
     "attentionHash": null
   },
   "regionAffiliation": "Кіровоградська область"
