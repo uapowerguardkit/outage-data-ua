@@ -1,6 +1,6 @@
 {
   "regionId": "kyiv-region",
-  "lastUpdated": "2026-12-22T05:36:03.830Z",
+  "lastUpdated": "2026-12-22T05:55:50.165Z",
   "fact": {
     "data": {
       "1797890400": {
@@ -13,8 +13,8 @@
           "6": "yes",
           "7": "yes",
           "8": "yes",
-          "9": "second",
-          "10": "first",
+          "9": "yes",
+          "10": "yes",
           "11": "yes",
           "12": "yes",
           "13": "yes",
@@ -39,7 +39,7 @@
           "6": "yes",
           "7": "yes",
           "8": "yes",
-          "9": "second",
+          "9": "no",
           "10": "no",
           "11": "first",
           "12": "yes",
@@ -91,7 +91,7 @@
           "6": "yes",
           "7": "yes",
           "8": "yes",
-          "9": "second",
+          "9": "yes",
           "10": "no",
           "11": "no",
           "12": "no",
@@ -221,8 +221,8 @@
           "6": "yes",
           "7": "yes",
           "8": "yes",
-          "9": "second",
-          "10": "first",
+          "9": "yes",
+          "10": "yes",
           "11": "yes",
           "12": "yes",
           "13": "yes",
@@ -318,7 +318,7 @@
         }
       }
     },
-    "update": "22.12.2026 07:33",
+    "update": "22.12.2026 07:48",
     "today": 1797890400
   },
   "preset": {
@@ -2695,7 +2695,7 @@
         }
       }
     },
-    "updateFact": "22.12.2026 07:33"
+    "updateFact": "22.12.2026 07:48"
   },
   "attention": {
     "text": "Ми проводимо технічні роботи, деякі сервіси тимчасово недоступні. Повідомляйте про відсутність світла в чат-боті Viber або Telegram"
@@ -2705,12 +2705,12 @@
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-22T05:36:03.830Z",
-    "attempt": 64408
+    "at": "2026-12-22T05:55:50.165Z",
+    "attempt": 64409
   },
   "meta": {
     "schemaVersion": "1.0.0",
-    "contentHash": "bd8e69444faeeb1fe00d36715f57963f824f317a3c42b6e0e17bd7c12089c31b",
+    "contentHash": "398ca41105aba0b4cc6135f2fab2bc8afc2bad355406d1b3de5fb7588d13f337",
     "attentionHash": "28467b66624af88f197c634e6d3e6c43c8438f290e0c5fcba88e5fa8155960d9"
   },
   "regionAffiliation": "Київська обл."
