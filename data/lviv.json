@@ -1,6 +1,6 @@
 {
   "regionId": "lviv",
-  "lastUpdated": "2026-12-22T05:16:03.391Z",
+  "lastUpdated": "2026-12-22T07:31:08.254Z",
   "fact": {
     "data": {
       "1797890400": {
@@ -224,9 +224,9 @@
           "9": "yes",
           "10": "yes",
           "11": "yes",
-          "12": "no",
-          "13": "no",
-          "14": "no",
+          "12": "yes",
+          "13": "yes",
+          "14": "yes",
           "15": "yes",
           "16": "yes",
           "17": "yes",
@@ -250,9 +250,9 @@
           "9": "yes",
           "10": "yes",
           "11": "yes",
-          "12": "no",
-          "13": "no",
-          "14": "no",
+          "12": "yes",
+          "13": "yes",
+          "14": "yes",
           "15": "yes",
           "16": "yes",
           "17": "yes",
@@ -274,8 +274,8 @@
           "7": "yes",
           "8": "yes",
           "9": "yes",
-          "10": "second",
-          "11": "no",
+          "10": "yes",
+          "11": "yes",
           "12": "yes",
           "13": "yes",
           "14": "yes",
@@ -300,8 +300,8 @@
           "7": "yes",
           "8": "yes",
           "9": "yes",
-          "10": "second",
-          "11": "no",
+          "10": "yes",
+          "11": "yes",
           "12": "yes",
           "13": "yes",
           "14": "yes",
@@ -318,7 +318,7 @@
         }
       }
     },
-    "update": "22.12.2026 07:14",
+    "update": "22.12.2026 09:29",
     "today": 1797890400
   },
   "preset": {
@@ -595,7 +595,7 @@
         "7": {}
       }
     },
-    "updateFact": "22.12.2026 07:14"
+    "updateFact": "22.12.2026 09:29"
   },
   "attention": null,
   "lastUpdateStatus": {
@@ -603,12 +603,12 @@
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-22T05:16:03.391Z",
-    "attempt": 3
+    "at": "2026-12-22T07:31:08.254Z",
+    "attempt": 4
   },
   "meta": {
     "schemaVersion": "1.0.0",
-    "contentHash": "d113f2a698b7bf0ffaf384a10b0d6f7ea8dde1f1d4f63871c35a4b50ae751d46",
+    "contentHash": "5bd8f5cc34499d2eadfbb2f73dcc67f26b6b8fc3a095bfda61c4dd1337487088",
     "attentionHash": null
   },
   "regionAffiliation": "Львівська область"
