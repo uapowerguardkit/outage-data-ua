@@ -1,6 +1,6 @@
 {
   "regionId": "kirovohrad",
-  "lastUpdated": "2026-12-21T22:01:22.133Z",
+  "lastUpdated": "2026-12-22T03:55:43.628Z",
   "fact": {
     "data": {
       "1797890400": {
@@ -193,7 +193,7 @@
           "4": "yes",
           "5": "yes",
           "6": "yes",
-          "7": "no",
+          "7": "second",
           "8": "no",
           "9": "yes",
           "10": "yes",
@@ -219,7 +219,7 @@
           "4": "yes",
           "5": "yes",
           "6": "yes",
-          "7": "no",
+          "7": "second",
           "8": "no",
           "9": "yes",
           "10": "yes",
@@ -245,7 +245,7 @@
           "4": "yes",
           "5": "yes",
           "6": "yes",
-          "7": "no",
+          "7": "second",
           "8": "no",
           "9": "yes",
           "10": "yes",
@@ -271,7 +271,7 @@
           "4": "yes",
           "5": "yes",
           "6": "yes",
-          "7": "no",
+          "7": "second",
           "8": "no",
           "9": "yes",
           "10": "yes",
@@ -297,7 +297,7 @@
           "4": "yes",
           "5": "yes",
           "6": "yes",
-          "7": "no",
+          "7": "second",
           "8": "no",
           "9": "yes",
           "10": "yes",
@@ -318,7 +318,7 @@
         }
       }
     },
-    "update": "21.12.2026 23:11",
+    "update": "22.12.2026 05:53",
     "today": 1797890400
   },
   "preset": {
@@ -595,7 +595,7 @@
         "7": {}
       }
     },
-    "updateFact": "21.12.2026 23:11"
+    "updateFact": "22.12.2026 05:53"
   },
   "attention": null,
   "lastUpdateStatus": {
@@ -603,12 +603,12 @@
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-21T22:01:22.133Z",
-    "attempt": 5
+    "at": "2026-12-22T03:55:43.628Z",
+    "attempt": 6
   },
   "meta": {
     "schemaVersion": "1.0.0",
-    "contentHash": "4099b67655ebf3fef99d34306a27d38912eeaa84883bcd08d852379a4a86c01e",
+    "contentHash": "37f63252126df3a2743cc264481db7f3f4f65a550e848f4783e2ab0e855b8a6f",
     "attentionHash": null
   },
   "regionAffiliation": "Кіровоградська область"
