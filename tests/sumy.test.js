@@ -102,13 +102,21 @@ function page(data, currentPage = 1, totalPages = 1) {
 }
 
 test('region sumy selects the latest revision before fetching a single PNG', async () => {
+  assert.equal(region.usesProxy, true);
   const image = sample({ second: true });
   const calls = [];
   const { html } = await region.fetch({ url, request: async (target, options) => {
     calls.push(target);
+    assert.equal(options.fallback, 'proxy');
+    assert.equal(options.route, undefined);
+    if (target.startsWith(url)) assert.equal(options.png, undefined);
     if (target === url) return { status: 200, body: page([post(1, '09', 'old.png')], 1, 2) };
     if (target === url + '?page=2') return { status: 200, body: page([post(2, '11')], 2, 2) };
     assert.equal(options.encoding, 'base64');
+    assert.deepEqual(options.png, [
+      ...[780, 1052, 1324, 1596, 1868].map(width => ({ width, height: 1862 })),
+      ...[782, 1054, 1326, 1598, 1870].map(width => ({ width, height: 1870 })),
+    ]);
     return { status: 200, body: image };
   } }, now);
   assert.deepEqual(calls, [url, url + '?page=2', new URL('/table.png', url).href]);

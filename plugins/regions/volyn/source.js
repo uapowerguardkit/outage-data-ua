@@ -1,4 +1,5 @@
 import { kyivDates } from '../../../scripts/lib/kyiv-time.js';
+import { imageSize } from './grid.js';
 
 function normalizeUtc(stamp) {
   return stamp.replace(/\+00:00$/, 'Z').replace(/\.000Z$/, 'Z');
@@ -69,7 +70,7 @@ export async function fetchSchedule({ url, request }) {
   const current = latest(records.get(today), today);
 
   async function download({ path, uploaded }) {
-    const { status, body } = await request(path, { encoding: 'base64' });
+    const { status, body } = await request(path, { encoding: 'base64', png: imageSize });
     if (status !== 200 || !body) throw new Error('Schedule image request failed');
     return { uploaded, png: body };
   }

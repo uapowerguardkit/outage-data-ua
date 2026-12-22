@@ -1,11 +1,19 @@
-import { maxImageBytes } from './png.js';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { maxImageBytes, validatePng } from './png.js';
+import { failureCode, isTransient, logDiagnostic, responseCode } from './regional-diagnostics.js';
+
+// A failed image has spent its own retry budget. Do not fetch the whole archive again.
+export class ImageDownloadError extends Error {}
+class OversizedImage extends Error {}
+
+const retryablePng = new Set(['INVALID_PNG_SIZE', 'INCOMPLETE_PNG', 'INVALID_PNG_SIGNATURE']);
 
 async function imageBody(chunks) {
   const buffers = [];
   let size = 0;
   for await (const chunk of chunks) {
     size += chunk.length;
-    if (size > maxImageBytes) throw new Error('Regional image too large');
+    if (size > maxImageBytes) throw new OversizedImage();
     buffers.push(chunk);
   }
   return Buffer.concat(buffers, size).toString('base64');
@@ -52,7 +60,9 @@ function allowedImage(base, url) {
   return /\.[a-z]+$/.test(url.hostname) && base.hash.slice(8).toLowerCase().split(',').includes(url.hostname);
 }
 
-export function createRegionalHttp({ source, proxyUrl, proxyEnabled = false, proxyPages }) {
+export function createRegionalHttp({ region, source, proxyUrl, proxyEnabled = false, proxyPages, canFallback }) {
+  const name = typeof region === 'string' && /^[a-z0-9-]+$/.test(region) ? region : 'region';
+  let fallbackUsed = false;
   let client;
   let closed = false;
   let remainingImages = 2;
@@ -65,12 +75,81 @@ export function createRegionalHttp({ source, proxyUrl, proxyEnabled = false, pro
   const requested = new Set();
   let remaining = 16; // Per region, including concurrent calls and retries.
 
-  async function request(path, { method = 'GET', route = 'direct', timeoutMs = 15_000, headers = {}, form, encoding = 'utf-8' } = {}) {
+  async function viaProxy(url, { method, headers, form, timeoutMs, encoding }) {
+    // Concurrent calls share a single context, never its credentials.
+    if (!client) {
+      console.log('[INFO] Opening the regional proxy client');
+      client = proxyContext(proxyUrl);
+    }
+    const context = await client;
+    const response = await context[method.toLowerCase()](url.href, {
+      headers, form, timeout: timeoutMs, maxRedirects: 0,
+    });
+    const status = response.status();
+    if (encoding === 'base64') return { status, body: await imageBody([await response.body()]) };
+    const body = encoding === 'utf-8' ? await response.text()
+      : new TextDecoder(encoding).decode(await response.body());
+    return { status, body };
+  }
+
+  async function attempt(url, options, route, action) {
+    const { encoding, png, method } = options;
+    const stage = png ? 'PNG' : encoding === 'base64' ? 'IMAGE' : method;
+    const started = performance.now();
+    let response, code, bytes, status;
+    try {
+      if (route === 'proxy' && !proxyUrl) {
+        code = 'PROXY_UNAVAILABLE';
+      } else {
+        response = await (route === 'proxy' ? viaProxy : direct)(url, options);
+        status = response.status;
+        code = responseCode(status);
+        bytes = encoding === 'windows-1251' ? response.body.length
+          : Buffer.byteLength(response.body, encoding === 'base64' ? 'base64' : 'utf8');
+        if (png && status === 200) validatePng(response.body, png);
+      }
+    } catch (error) {
+      response = undefined;
+      code = error instanceof OversizedImage ? 'IMAGE_TOO_LARGE' : failureCode(error, 'REQUEST_FAILED');
+    }
+    logDiagnostic({ region: name, stage, route, attempt: action, started, code, status, bytes });
+    return { response, code, route };
+  }
+
+  async function download(url, options, route, eligible) {
+    let result = await attempt(url, options, route, 'initial');
+    if (eligible && isTransient(result.code) && !fallbackUsed && !closed) {
+      // Reserve the one regional grant synchronously, before the next await.
+      fallbackUsed = true;
+      result = await attempt(url, options, 'proxy', 'fallback');
+    } else if (options.png && (isTransient(result.code) || retryablePng.has(result.code))) {
+      // Give a partial upload time to finish. Never switch to another edition.
+      await sleep(200);
+      if (!closed) result = await attempt(url, options, 'direct', 'retry');
+    }
+    if (options.png && result.code !== 'OK') throw new ImageDownloadError('Schedule image request failed');
+    if (result.code === 'PROXY_UNAVAILABLE') throw new Error('Regional proxy unavailable');
+    if (!result.response) {
+      throw new Error(result.route === 'proxy' ? 'Regional proxy request failed' : 'Regional HTTP request failed');
+    }
+    return result.response;
+  }
+
+  async function request(path, {
+    method = 'GET', route = 'direct', fallback, timeoutMs, headers = {}, form, encoding = 'utf-8', png,
+  } = {}) {
     if (closed) throw new Error('Regional HTTP client closed');
     if (!['utf-8', 'windows-1251', 'base64'].includes(encoding)) throw new Error('Unsupported regional encoding');
     if (!['direct', 'proxy'].includes(route)) throw new Error('Unknown request route');
-    if (!['GET', 'POST'].includes(method) || (form && method !== 'POST')) throw new Error('Invalid method');
-    if (!Number.isInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > 60_000) throw new Error('Invalid timeout');
+    if (!['GET', 'POST'].includes(method) || (form !== undefined && method !== 'POST')) throw new Error('Invalid method');
+    if (timeoutMs !== undefined && (!Number.isInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > 60_000)) {
+      throw new Error('Invalid timeout');
+    }
+    if (fallback !== undefined && (fallback !== 'proxy' || route !== 'direct' ||
+        method !== 'GET' || Object.keys(headers).length)) throw new Error('Invalid fallback request');
+    if (png && (method !== 'GET' || encoding !== 'base64' || route !== 'direct')) {
+      throw new Error('Invalid PNG request');
+    }
     if (Object.keys(headers).some(key => /^(host|proxy-authorization|proxy-connection)$/i.test(key.trim()))) {
       throw new Error('Restricted request header');
     }
@@ -80,6 +159,7 @@ export function createRegionalHttp({ source, proxyUrl, proxyEnabled = false, pro
     }
     const base = new URL(source);
     if (url.origin !== base.origin) {
+      if (png || fallback) throw new Error('Invalid regional destination');
       if (method !== 'GET' || route !== 'direct' || Object.keys(headers).length ||
           base.protocol !== 'https:' || url.protocol !== 'https:' || url.port) {
         throw new Error('Invalid regional destination');
@@ -96,8 +176,8 @@ export function createRegionalHttp({ source, proxyUrl, proxyEnabled = false, pro
       headers = {};
     }
     const proxied = route === 'proxy' && proxyEnabled === true;
-    if (proxied && !proxyUrl) throw new Error('Regional proxy unavailable');
-    url.hash = '';
+    if (proxied && canFallback) throw new Error('Regional proxy is fallback only');
+    url.hash = base.hash = '';
     if (proxied && pages) {
       if (method !== 'GET' || !pages.has(url.href) || Object.keys(headers).length) {
         throw new Error('Only a configured page may use this proxy');
@@ -110,27 +190,15 @@ export function createRegionalHttp({ source, proxyUrl, proxyEnabled = false, pro
       throw new Error('Regional proxy request limit reached');
     }
 
-    try {
-      if (!proxied) return await direct(url, { method, headers, form, timeoutMs, encoding });
-      // Cache the promise so requests started together share one isolated context.
-      if (!client) {
-        console.log('[INFO] Opening the regional proxy client');
-        client = proxyContext(proxyUrl);
-      }
-      const context = await client;
-      const response = await context[method.toLowerCase()](url.href, {
-        headers, form, timeout: timeoutMs, maxRedirects: 0,
-      });
-      if (encoding === 'base64') {
-        return { status: response.status(), body: await imageBody([await response.body()]) };
-      }
-      const body = encoding === 'utf-8' ? await response.text()
-        : new TextDecoder(encoding).decode(await response.body());
-      return { status: response.status(), body };
-    } catch {
-      // Browser errors can contain credentials. Never retry an unsuccessful proxy request directly.
-      throw new Error(proxied ? 'Regional proxy request failed' : 'Regional HTTP request failed');
-    }
+    const eligible = fallback === 'proxy' && proxyEnabled === true && !fallbackUsed &&
+      canFallback?.(base, url, encoding) === true;
+    // Only authorized fallback requests get the shorter timeout. Keep normal direct
+    // retries and the legacy proxy routes unchanged when no fallback is granted.
+    const options = {
+      method, headers: fallback ? {} : headers, form, encoding, png,
+      timeoutMs: timeoutMs ?? (eligible ? 6_000 : 15_000),
+    };
+    return download(url, options, proxied ? 'proxy' : 'direct', eligible);
   }
 
   async function close() {

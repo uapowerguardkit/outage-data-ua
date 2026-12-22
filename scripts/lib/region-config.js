@@ -20,16 +20,42 @@ export function secretKeys(region) {
   return { sourceKey: prefix + '_SOURCE', proxyKey: prefix + '_PROXY_URL', proxyFlag: prefix + '_PROXY_ENABLED' };
 }
 
-// Each relative URL grants a single GET. A grant never enables another region.
-const sharedPages = new Map([
-  ['zhytomyr', ['']],
-  ['zaporizhzhia', ['']],
-  ['chernivtsi', ['', '?next']],
+function configuredPage(base, target, encoding) {
+  return encoding === 'utf-8' && target.href === base.href;
+}
+
+function announcementOrImage(base, target, encoding) {
+  if (encoding === 'base64') {
+    // Only same-origin PNG paths, without credentials, query parameters or fragments.
+    return target.pathname.endsWith('.png') && target.href === base.origin + target.pathname;
+  }
+  if (encoding !== 'utf-8') return false;
+  if (target.href === base.href) return true;
+  const page = new URL(base);
+  for (const number of ['2', '3']) {
+    page.searchParams.set('page', number);
+    if (target.href === page.href) return true;
+  }
+  return false;
+}
+
+// Each grant is either one GET per configured page or a single fallback GET
+// after a transient direct failure. The maintainer enables regions separately.
+const sharedProxy = new Map([
+  ['zhytomyr', { pages: [''] }],
+  ['zaporizhzhia', { pages: [''] }],
+  ['chernivtsi', { pages: ['', '?next'] }],
+  ['rivne', { canFallback: configuredPage }],
+  ['sumy', { canFallback: announcementOrImage }],
 ]);
 
 export function proxyPolicy(region) {
-  const pages = sharedPages.get(region)?.slice();
-  return { pages, key: secretKeys(pages ? 'poltava' : region).proxyKey };
+  const grant = sharedProxy.get(region);
+  return {
+    key: secretKeys(grant ? 'poltava' : region).proxyKey,
+    pages: grant?.pages?.slice(),
+    canFallback: grant?.canFallback,
+  };
 }
 
 function regionIds(legacy) {

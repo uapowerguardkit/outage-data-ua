@@ -27,7 +27,7 @@ test('region rivne maps reordered columns, multiple intervals and both Kyiv date
     url: 'fixture',
     async request(url, options) {
       assert.equal(url, 'fixture');
-      assert.equal(options.encoding, 'utf-8');
+      assert.deepEqual(options, { encoding: 'utf-8', fallback: 'proxy' });
       return { status: 200, body };
     },
   });

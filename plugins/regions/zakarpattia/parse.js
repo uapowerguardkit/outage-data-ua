@@ -1,5 +1,5 @@
 import { kyivDates } from '../../../scripts/lib/kyiv-time.js';
-import { readDate } from './labels.js';
+import { imageSize, readDate } from './labels.js';
 
 const columns = Array.from({ length: 25 }, (_, i) => 202 + Math.round(i * 75.25));
 const black = 0x000000ff;
@@ -57,7 +57,7 @@ export function makeParser(validateLabels) {
     function readDay(entry, date) {
       const previous = new Date(Date.parse(date) - 86_400_000).toISOString().slice(0, 10);
       if (entry?.revised !== previous && entry?.revised !== date) throw new Error('Stale image revision');
-      const image = schedule.decodePng(entry.png, 2020, 530);
+      const image = schedule.decodePng(entry.png, imageSize.width, imageSize.height);
       validateLabels(image);
       if (readDate(image, columns) !== date) throw new Error('Unexpected image date');
       return readRows(image);

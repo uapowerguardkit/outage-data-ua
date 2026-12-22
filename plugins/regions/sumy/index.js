@@ -6,6 +6,7 @@ export default {
   affiliation: 'Сумська область',
   skipInitialError: true,
   maxFetchAttempts: 1,
+  usesProxy: true,
   fetch: fetchSchedule,
   parse,
 };

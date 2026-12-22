@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { groupPattern } from './lib/queue.js';
+import { failureCode, logDiagnostic } from './lib/regional-diagnostics.js';
 import { getRegion } from './lib/regions.js';
 import * as schedule from './lib/schedule.js';
 
@@ -183,14 +184,23 @@ export function parseFile({ region, input, output, pretty, strict = false }) {
     if (!fs.existsSync(input)) return fail(404, `Input not found: ${input}`);
     const plugin = getRegion(region);
     const html = fs.readFileSync(input, 'utf8');
+    const started = performance.now();
+    let stage = 'PARSE';
     let result;
     try {
       const parsed = plugin.parse(html, schedule);
+      stage = 'VALIDATE';
       validateSchedule(parsed);
       result = buildOutput(region, plugin.affiliation, existing, parsed);
-      if (strict) validatePublication(result);
-    } catch {
+      if (strict) {
+        stage = 'PUBLICATION';
+        validatePublication(result);
+      }
+    } catch (error) {
       // Parsing exceptions can quote arbitrary input, even from JSON.parse.
+      logDiagnostic({
+        region: plugin.id, stage, started, code: failureCode(error, 'REJECTED'), bytes: Buffer.byteLength(html),
+      });
       return fail(422, 'Invalid regional schedule', plugin.skipInitialError);
     }
     const bytes = save(result);

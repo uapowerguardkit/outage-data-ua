@@ -1,5 +1,6 @@
 import { kyivDates, pad2, partsAt } from '../../../scripts/lib/kyiv-time.js';
 import { readLine } from './digits.js';
+import { layouts } from './layout.js';
 
 function blockPresent({ data, width }, x, y, row) {
   // The two background colors alternate by row, not by outage state.
@@ -36,11 +37,9 @@ function readTable(base64, date, schedule) {
   const header = Buffer.from(base64.slice(0, 32), 'base64');
   const width = header.readUInt32BE(16);
   const height = header.readUInt32BE(20);
-  const offset = height === 1870 ? 2 : 0;
-  const count = 2 + (width - 780 - offset) / 272;
-  if (![1862, 1870].includes(height) || !Number.isInteger(count) || count < 2 || count > 6) {
-    throw new Error('Unsupported schedule layout');
-  }
+  const layout = layouts.find(item => item.width === width && item.height === height);
+  if (!layout) throw new Error('Unsupported schedule layout');
+  const { offset, count } = layout;
   const image = schedule.decodePng(base64, width, height);
   const stamp = readLine(image, 330, 62, 295, 64, 221, '##.##.####', 38);
   if (stamp !== date.split('-').reverse().join('.')) throw new Error('Wrong schedule date');

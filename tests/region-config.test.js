@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { configuredSources, fetchMatrix, secretKeys } from '../scripts/lib/region-config.js';
+import { configuredSources, fetchMatrix, proxyPolicy, secretKeys } from '../scripts/lib/region-config.js';
 import { plugins } from '../scripts/lib/regions.js';
 
 const legacy = JSON.stringify({ kyiv: 'old-value', 'old-region': 'legacy-value' });
@@ -36,14 +36,14 @@ test('regional sources override the legacy map and matrix credentials apply only
   assert.throws(() => configuredSources({ REGION_SOURCES_JSON: 'private-value' }), /^Error: Invalid REGION_SOURCES_JSON$/);
 });
 
-test('only the four approved regions share a proxy key, each with its own permission', () => {
+test('only approved regions share a proxy key, each with its own permission', () => {
   const env = {
     REGION_SOURCES_JSON: JSON.stringify({ 'zhytomyr-legacy': 'legacy-value', 'old-region': 'old-value' }),
     POLTAVA_PROXY_URL: 'private-value',
     POLTAVA_PROXY_ENABLED: 'true',
   };
   const matrix = fetchMatrix(env);
-  const approved = ['chernivtsi', 'poltava', 'zaporizhzhia', 'zhytomyr'];
+  const approved = ['chernivtsi', 'poltava', 'rivne', 'sumy', 'zaporizhzhia', 'zhytomyr'];
   assert.deepEqual(matrix.filter(row => row.proxyKey === 'POLTAVA_PROXY_URL').map(row => row.region).sort(), approved);
   assert.doesNotMatch(JSON.stringify(matrix), /value/);
   for (const region of approved) {
@@ -53,9 +53,56 @@ test('only the four approved regions share a proxy key, each with its own permis
     assert.equal(row.proxyFlag, region.toUpperCase() + '_PROXY_ENABLED');
     assert.equal(row.sourceKey, region.toUpperCase() + '_SOURCE');
   }
-  for (const region of ['zhytomyr-legacy', 'old-region', 'rivne']) {
+  for (const region of ['zhytomyr-legacy', 'old-region', 'volyn']) {
     const [row] = fetchMatrix({ ...env, REGION: region });
     assert.equal(row.usesProxy, false);
     assert.notEqual(row.proxyKey, 'POLTAVA_PROXY_URL');
+  }
+});
+
+test('only fallback regions may request a proxy retry, with no up-front proxy pages', () => {
+  for (const { id } of plugins) {
+    const { pages, canFallback } = proxyPolicy(id);
+    if (id === 'sumy' || id === 'rivne') {
+      assert.equal(pages, undefined);
+      assert.equal(typeof canFallback, 'function');
+    } else {
+      assert.equal(canFallback, undefined);
+    }
+  }
+});
+
+test('fallback page grants match only the configured URL and exact list pagination', () => {
+  const { canFallback: rivne } = proxyPolicy('rivne');
+  const { canFallback: sumy } = proxyPolicy('sumy');
+  const base = new URL('https://example.invalid/list?size=10');
+  for (const rule of [rivne, sumy]) {
+    assert.equal(rule(base, new URL(base), 'utf-8'), true);
+    assert.equal(rule(base, base, 'base64'), false);
+    for (const path of ['/other', '?size=20', '?size=10&page=1', '?size=10&page=4',
+      '?size=10&page=2&page=3', '?size=10&page=2&x=1', '?page=2', '//other.invalid/list?size=10']) {
+      assert.equal(rule(base, new URL(path, base), 'utf-8'), false);
+    }
+  }
+  for (const page of [2, 3]) {
+    const next = new URL('?size=10&page=' + page, base);
+    assert.equal(rivne(base, next, 'utf-8'), false);
+    assert.equal(sumy(base, next, 'utf-8'), true);
+    assert.equal(sumy(base, next, 'base64'), false);
+  }
+  assert.equal(base.search, '?size=10');
+});
+
+test('only Sumy may retry a bare PNG path on the original server', () => {
+  const base = new URL('https://example.invalid/list');
+  const { canFallback } = proxyPolicy('sumy');
+  const image = new URL('/img/sample.png', base);
+  assert.equal(canFallback(base, image, 'base64'), true);
+  assert.equal(canFallback(base, image, 'utf-8'), false);
+  assert.equal(proxyPolicy('rivne').canFallback(base, image, 'base64'), false);
+  for (const path of ['/img/sample.jpg', '/img/sample.png?x=1', '/img/sample.png?', '/img/sample.png#part',
+    '//other.invalid/sample.png', '//guest@example.invalid/sample.png', '//example.invalid:8443/sample.png',
+    'http://example.invalid/sample.png']) {
+    assert.equal(canFallback(base, new URL(path, base), 'base64'), false);
   }
 });

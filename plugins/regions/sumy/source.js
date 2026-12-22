@@ -1,4 +1,5 @@
 import { kyivDates } from '../../../scripts/lib/kyiv-time.js';
+import { imageSizes } from './layout.js';
 
 function decode(value) {
   try { return JSON.parse(value); } catch { throw new Error('Invalid announcement data'); }
@@ -78,7 +79,9 @@ async function download({ published, text }, url, request) {
   if (image.origin !== new URL(url).origin || !image.pathname.endsWith('.png') || image.username || image.password) {
     throw new Error('Unsupported schedule image');
   }
-  const { status, body } = await request(image.href, { encoding: 'base64' });
+  const { status, body } = await request(image.href, {
+    encoding: 'base64', png: imageSizes, fallback: 'proxy',
+  });
   if (status !== 200 || !body) throw new Error('Schedule image unavailable');
   return { published, image: body };
 }
@@ -93,7 +96,7 @@ export async function fetchSchedule({ url, request }, now = Date.now()) {
   let previous;
   for (let page = 1; page <= 3; page++) {
     if (page > 1) target.searchParams.set('page', String(page));
-    const { status, body } = await request(target.href);
+    const { status, body } = await request(target.href, { fallback: 'proxy' });
     if (status !== 200) throw new Error('Announcement list unavailable');
     const { data, stream, totalPages } = pageData(body, page);
     for (const row of data) {

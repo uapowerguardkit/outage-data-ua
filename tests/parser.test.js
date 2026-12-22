@@ -174,7 +174,10 @@ async function strictParser(t) {
 test('strict parsing prevents a failed or missing schedule from becoming a CI artifact', async t => {
   const { input, output, parse } = await strictParser(t);
   await writeFile(input, 'Invalid response');
-  assert.equal(parse().status, 1);
+  const rejected = parse();
+  assert.equal(rejected.status, 1);
+  assert.match(rejected.stderr, /kyiv \| PARSE \| REJECTED \| \d+ms \| bytes=16/);
+  assert.doesNotMatch(rejected.stderr, /Invalid response/);
   await assert.rejects(readFile(output), { code: 'ENOENT' });
   await writeFile(input, `DisconSchedule.fact = ${JSON.stringify(incident.fact)};
     DisconSchedule.preset = ${JSON.stringify(incident.preset)};`);
@@ -205,6 +208,7 @@ test('strict parsing rejects external references and unusable labels without exp
       DisconSchedule.preset = ${JSON.stringify({ ...incident.preset, ...preset })};`);
     const result = parse(terms);
     assert.equal(result.status, 1);
+    if (terms) assert.match(result.stderr, /kyiv \| PUBLICATION \| REJECTED/);
     assert.doesNotMatch(result.stdout + result.stderr, /example|private|123456789|snapshot\.html/i);
     assert.equal(await readFile(output, 'utf8'), published);
   }

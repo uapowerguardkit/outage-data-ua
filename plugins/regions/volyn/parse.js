@@ -1,5 +1,5 @@
 import { kyivDates, pad2, partsAt } from '../../../scripts/lib/kyiv-time.js';
-import { readGrid } from './grid.js';
+import { imageSize, readGrid } from './grid.js';
 
 function timestamp(ms) {
   const { year, month, day, hour, minute } = partsAt(ms);
@@ -18,7 +18,7 @@ export function makeParser(validateLabels) {
       if (!Number.isSafeInteger(uploaded) || uploaded > now || !kyivDates(uploaded).includes(date)) {
         throw new Error('Missing or invalid schedule revision');
       }
-      const image = schedule.decodePng(png, 1750, 2250);
+      const image = schedule.decodePng(png, imageSize.width, imageSize.height);
       validateLabels(image, date);
       return readGrid(image);
     }

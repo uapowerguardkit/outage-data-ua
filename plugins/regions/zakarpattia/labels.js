@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
 
+export const imageSize = { width: 2020, height: 530 };
+
 // Black ink only, covering the verified 00:00–23:30 headers, 1.1–6.2
 // queue labels and date separators. Neither schedules nor dates are stored.
 const labelHash = '277887a76cca82fd62a8ff91faa89622ca5045cbef27e760992cc18e357e8ae1';

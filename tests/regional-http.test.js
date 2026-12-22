@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { request as playwright } from 'playwright';
+import { proxyPolicy } from '../scripts/lib/region-config.js';
 import { createRegionalHttp } from '../scripts/lib/regional-http.js';
 
 const source = 'https://example.invalid/schedule';
@@ -208,4 +209,108 @@ test('malformed page grants do not expose the source through URL error metadata'
     assert.doesNotMatch(JSON.stringify(error), /private value/);
     return true;
   });
+});
+
+function regionalFallback(overrides) {
+  return createRegionalHttp({
+    source, region: 'rivne', proxyUrl, proxyEnabled: true,
+    canFallback: proxyPolicy('rivne').canFallback, ...overrides,
+  });
+}
+
+const fallback = { fallback: 'proxy' };
+
+test('only an approved GET can use fallback, after a transient failure of the same URL', async t => {
+  const direct = t.mock.method(globalThis, 'fetch', async () => new Response('not ready', { status: 503 }));
+  const get = t.mock.fn(async () => ({ status: () => 200, text: async () => 'ok' }));
+  t.mock.method(playwright, 'newContext', async () => ({ get, dispose: async () => {} }));
+  const http = regionalFallback();
+  t.after(() => http.close());
+  await assert.rejects(http.request(source, { route: 'proxy' }), /fallback only/);
+  await assert.rejects(http.request(source, { fallback: 'other' }), /fallback/);
+  await assert.rejects(http.request(source, { ...fallback, method: 'POST' }), /fallback/);
+  await assert.rejects(http.request(source, { ...fallback, headers: { cookie: 'marker' } }), /fallback/);
+  await assert.rejects(http.request('//other.invalid', fallback), /destination/);
+  assert.equal(direct.mock.callCount(), 0);
+  for (const path of ['/other', '?new=1']) assert.equal((await http.request(path, fallback)).status, 503);
+  assert.equal((await http.request(source)).status, 503);
+  assert.equal(get.mock.callCount(), 0);
+  assert.equal((await http.request(source, fallback)).body, 'ok');
+  assert.equal((await http.request(source, fallback)).status, 503);
+  assert.equal(get.mock.callCount(), 1);
+  const [target, options] = get.mock.calls[0].arguments;
+  assert.equal(target, source);
+  assert.deepEqual(options.headers, {});
+  assert.equal(options.maxRedirects, 0);
+  assert.equal(options.timeout, 6000);
+});
+
+test('concurrent direct timeouts share one fallback grant even when that fallback fails', async t => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  t.mock.method(globalThis, 'fetch', async () => {
+    throw new TypeError(source, { cause: { code: 'UND_ERR_CONNECT_TIMEOUT' } });
+  });
+  const get = t.mock.fn(async () => { throw new Error(proxyUrl); });
+  t.mock.method(playwright, 'newContext', async () => ({ get, dispose: async () => {} }));
+  const http = regionalFallback();
+  t.after(() => http.close());
+  const results = await Promise.allSettled([http.request(source, fallback), http.request(source, fallback)]);
+  assert.equal(get.mock.callCount(), 1);
+  assert.deepEqual(results.map(r => r.reason.message).sort(),
+    ['Regional HTTP request failed', 'Regional proxy request failed']);
+  const errors = warn.mock.calls.map(c => c.arguments.join(' ')).join('\n');
+  assert.equal(errors.match(/direct \| initial \| CONNECT_TIMEOUT/g).length, 2);
+  assert.match(errors, /proxy \| fallback \| REQUEST_FAILED/);
+  assert.doesNotMatch(errors, /invalid|schedule|https?:/i);
+});
+
+test('successful, denied, throttled, TLS and unknown responses never trigger proxy fallback', async t => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const info = t.mock.method(console, 'log', () => {});
+  const open = t.mock.method(playwright, 'newContext', async () => assert.fail('unexpected proxy'));
+  let next;
+  t.mock.method(globalThis, 'fetch', async () => {
+    if (typeof next === 'string') throw new TypeError(source, { cause: { code: next } });
+    return new Response('private', { status: next });
+  });
+  const http = regionalFallback();
+  t.after(() => http.close());
+  for (next of [200, 302, 401, 403, 404, 429]) assert.equal((await http.request(source, fallback)).status, next);
+  for (next of ['ERR_TLS_CERT_ALTNAME_INVALID', 'private code', 'ENOTFOUND']) {
+    await assert.rejects(http.request(source, fallback), /HTTP request failed/);
+  }
+  assert.equal(open.mock.callCount(), 0);
+  const logs = [...warn.mock.calls, ...info.mock.calls].map(c => c.arguments.join(' ')).join('\n');
+  assert.match(logs, /rivne \| GET \| direct \| initial \| OK \| \d+ms \| status=200 \| bytes=7/);
+  for (const code of ['HTTP_429', 'TLS_ERROR', 'REQUEST_FAILED', 'DNS_NOT_FOUND']) assert.ok(logs.includes(code));
+  assert.doesNotMatch(logs, /invalid|private|schedule|https?:/i);
+});
+
+test('a missing fallback secret is only required when recovery is attempted', async t => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  let status = 200;
+  t.mock.method(globalThis, 'fetch', async () => new Response('page', { status }));
+  const http = regionalFallback({ proxyUrl: undefined });
+  t.after(() => http.close());
+  assert.equal((await http.request(source, fallback)).body, 'page');
+  status = 504;
+  await assert.rejects(http.request(source, fallback), /unavailable/);
+  assert.match(warn.mock.calls.at(-1).arguments[0], /proxy \| fallback \| PROXY_UNAVAILABLE/);
+});
+
+test('short PNGs retry directly with safe byte counts and cannot consume a proxy grant', async t => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const direct = t.mock.method(globalThis, 'fetch', async () => new Response('abc'));
+  const open = t.mock.method(playwright, 'newContext', async () => assert.fail('unexpected proxy'));
+  const http = regionalFallback({ region: 'sumy', canFallback: proxyPolicy('sumy').canFallback });
+  t.after(() => http.close());
+  const options = { ...fallback, encoding: 'base64', png: { width: 1, height: 1 } };
+  await assert.rejects(http.request('/private.png', options), /image request failed/);
+  assert.equal(direct.mock.callCount(), 2);
+  assert.equal(open.mock.callCount(), 0);
+  assert.equal(warn.mock.callCount(), 2);
+  const messages = warn.mock.calls.map(call => call.arguments[0]);
+  assert.match(messages[0], /PNG \| direct \| initial \| INVALID_PNG_SIZE \| \d+ms \| status=200 \| bytes=3/);
+  assert.match(messages[1], /PNG \| direct \| retry \| INVALID_PNG_SIZE/);
+  assert.doesNotMatch(messages.join(' '), /invalid\/|private|abc|YWJj/);
 });

@@ -1,3 +1,5 @@
+export const imageSize = { width: 1750, height: 2250 };
+
 const white = 0xffffffff;
 const on = 0xb9c8d7ff;
 const off = 0x446e9bff;
@@ -5,7 +7,7 @@ const gridWidth = 24 * 65 + 3;
 
 // Coordinates describe one verified layout, including its three-pixel white grid.
 export function readGrid({ width, height, data }) {
-  if (width !== 1750 || height !== 2250) throw new Error('Unexpected schedule image size');
+  if (width !== imageSize.width || height !== imageSize.height) throw new Error('Unexpected schedule image size');
   function solid(x, y, w, h, color) {
     for (let row = y; row < y + h; row++) {
       let offset = (row * width + x) * 4;

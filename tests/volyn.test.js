@@ -26,10 +26,11 @@ function fetchArchive(pages, images, total = pages.flat().length) {
     url: archive,
     async request(path, options) {
       if (options?.encoding === 'base64') {
-        assert.equal(options.route, undefined);
+        assert.deepEqual(options, { encoding: 'base64', png: { width: 1750, height: 2250 } });
         const body = images(path);
         return { status: body ? 200 : 503, body };
       }
+      assert.equal(options, undefined);
       const target = new URL(path);
       assert.equal(target.pathname, new URL(archive).pathname);
       assert.equal(target.searchParams.get('lang'), 'uk');
@@ -132,6 +133,8 @@ test('region volyn rejects incomplete archives, stale dates, mixed revisions and
   await assert.rejects(region.fetch({ url: archive, request: async () => ({ status: 200, body: '<html>' }) }), /Invalid/);
   assert.equal(downloads, 0);
   await assert.rejects(fetchArchive([[first, current]], () => null), /image request failed/);
+  const failure = new Error('No more image attempts');
+  await assert.rejects(fetchArchive([[current]], () => { throw failure; }), error => error === failure);
 });
 
 test('region volyn distinguishes unpublished tomorrow from an unsuccessful request or unreadable revision', async t => {

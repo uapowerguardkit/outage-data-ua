@@ -17,3 +17,18 @@ test('single-page plugins use only their configured address and suppress unusabl
     assert.deepEqual(await plugin.fetch({ url, request }), { ok, html: ok ? body : '' });
   }
 });
+
+test('page plugins distinguish a primary proxy route from a direct request with a proxy fallback', async () => {
+  for (const [config, expected] of [
+    [{ usesProxy: true }, { route: 'proxy' }],
+    [{ fallback: 'proxy' }, { fallback: 'proxy' }],
+  ]) {
+    const plugin = pageRegion({ id: 'sample', ...config });
+    assert.equal(plugin.usesProxy, true);
+    const request = async (_, options) => {
+      assert.deepEqual(options, { encoding: 'utf-8', ...expected });
+      return { status: 200, body: 'text' };
+    };
+    assert.deepEqual(await plugin.fetch({ url: 'fixture', request }), { ok: true, html: 'text' });
+  }
+});

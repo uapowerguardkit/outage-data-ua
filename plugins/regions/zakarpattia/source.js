@@ -1,3 +1,5 @@
+import { imageSize } from './labels.js';
+
 const currentKey = 'pw_gpv_image_today';
 const nextKey = 'pw_gpv_image_tomorrow';
 
@@ -24,7 +26,7 @@ export async function fetchSchedule({ url, request }) {
     }
     const stamp = /^(\d{4}-\d{2}-\d{2})T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\+00:00|Z)$/.exec(date);
     if (!stamp) throw new Error('Missing image revision date');
-    const image = await request(value, { encoding: 'base64' });
+    const image = await request(value, { encoding: 'base64', png: imageSize });
     if (image.status !== 200 || !image.body) throw new Error('Image request failed');
     return { revised: stamp[1], png: image.body };
   }

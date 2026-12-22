@@ -3,7 +3,8 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import * as regions from './regions.js';
 import { proxyPolicy, secretKeys } from './region-config.js';
-import { createRegionalHttp } from './regional-http.js';
+import { failureCode, logDiagnostic } from './regional-diagnostics.js';
+import { createRegionalHttp, ImageDownloadError } from './regional-http.js';
 
 async function launchBrowser() {
   const { chromium } = await import('playwright');
@@ -13,15 +14,20 @@ async function launchBrowser() {
 async function fetchSnapshot(plugin, options, attempts, backoffMs) {
   let html = '';
   for (let attempt = 1; attempt <= attempts; attempt++) {
+    const record = {
+      region: plugin.id, stage: 'SNAPSHOT', started: performance.now(), attempt: attempt + '/' + attempts,
+    };
     try {
       const result = await plugin.fetch(options);
       if (typeof result.html !== 'string') throw new TypeError('Invalid snapshot');
       html = result.html;
       if (result.ok && html) return { ok: true, html };
-      console.warn(`[WARN] ${plugin.id} (${attempt}/${attempts}): Invalid response`);
-    } catch {
+      logDiagnostic({ ...record, code: 'INVALID_RESPONSE', bytes: Buffer.byteLength(html) });
+    } catch (error) {
       // Browser exceptions can include the full source URL.
-      console.warn(`[WARN] ${plugin.id} (${attempt}/${attempts}): Request failed`);
+      const code = error instanceof ImageDownloadError ? 'IMAGE_FAILED' : failureCode(error, 'SNAPSHOT_FAILED');
+      logDiagnostic({ ...record, code });
+      if (error instanceof ImageDownloadError) break;
     }
     if (attempt < attempts) await sleep(backoffMs * attempt + Math.floor(Math.random() * 400));
   }
@@ -67,14 +73,15 @@ export async function fetchRegions({
       return;
     }
     const url = sources[region];
-    const proxyPages = proxies.has(region) ? proxyPolicy(region).pages : undefined;
+    const enabled = proxies.has(region);
+    const { pages: proxyPages, canFallback } = enabled ? proxyPolicy(region) : {};
     const http = createRegionalHttp({
-      source: url, proxyPages, proxyEnabled: proxies.has(region), proxyUrl: proxies.get(region),
+      region, source: url, proxyPages, canFallback, proxyEnabled: enabled, proxyUrl: proxies.get(region),
     });
     try {
       const options = { region, url, context, minBytes, request: http.request };
       const batch = !onlyRegion || env.FETCH_BATCH === '1';
-      const once = Boolean(proxyPages) || (batch && plugin.singleAttemptInBatch);
+      const once = Boolean(proxyPages || canFallback) || (batch && plugin.singleAttemptInBatch);
       const attempts = once ? 1 : Math.min(retries, plugin.maxFetchAttempts ?? retries);
       const { ok, html } = await fetchSnapshot(plugin, options, attempts, backoffMs);
       if (!ok && env.FETCH_STRICT === '1') throw new Error('No valid snapshot for ' + region);
