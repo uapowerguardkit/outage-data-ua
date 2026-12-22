@@ -1,6 +1,6 @@
 {
   "regionId": "ternopil",
-  "lastUpdated": "2026-12-22T14:51:17.069Z",
+  "lastUpdated": "2026-12-22T15:51:06.582Z",
   "fact": {
     "data": {
       "1797890400": {
@@ -152,10 +152,10 @@
           "15": "yes",
           "16": "yes",
           "17": "yes",
-          "18": "msecond",
-          "19": "no",
-          "20": "no",
-          "21": "mfirst",
+          "18": "yes",
+          "19": "yes",
+          "20": "yes",
+          "21": "yes",
           "22": "yes",
           "23": "yes",
           "24": "yes"
@@ -308,17 +308,17 @@
           "15": "yes",
           "16": "yes",
           "17": "yes",
-          "18": "msecond",
-          "19": "no",
-          "20": "no",
-          "21": "mfirst",
+          "18": "yes",
+          "19": "yes",
+          "20": "yes",
+          "21": "yes",
           "22": "yes",
           "23": "yes",
           "24": "yes"
         }
       }
     },
-    "update": "22.12.2026 16:46",
+    "update": "22.12.2026 17:48",
     "today": 1797890400
   },
   "preset": {
@@ -595,7 +595,7 @@
         "7": {}
       }
     },
-    "updateFact": "22.12.2026 16:46"
+    "updateFact": "22.12.2026 17:48"
   },
   "attention": null,
   "lastUpdateStatus": {
@@ -603,12 +603,12 @@
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-22T14:51:17.069Z",
-    "attempt": 9
+    "at": "2026-12-22T15:51:06.582Z",
+    "attempt": 10
   },
   "meta": {
     "schemaVersion": "1.0.0",
-    "contentHash": "5622a089d3ea7ad807ab654203a685be23f1b5b6d569e775254e1a9d079900a8",
+    "contentHash": "65b74d22b49dff3f3a7313505050ca33a60aa0779942aceaa9c07a6cbe8aebdc",
     "attentionHash": null
   },
   "regionAffiliation": "Тернопільська область"
