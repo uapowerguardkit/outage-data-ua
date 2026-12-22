@@ -1,6 +1,6 @@
 {
   "regionId": "ivano-frankivsk",
-  "lastUpdated": "2026-12-21T22:01:35.216Z",
+  "lastUpdated": "2026-12-22T05:21:02.647Z",
   "fact": {
     "data": {
       "1797890400": {
@@ -117,9 +117,9 @@
           "6": "yes",
           "7": "yes",
           "8": "yes",
-          "9": "no",
-          "10": "no",
-          "11": "no",
+          "9": "yes",
+          "10": "yes",
+          "11": "yes",
           "12": "yes",
           "13": "yes",
           "14": "yes",
@@ -143,9 +143,9 @@
           "6": "yes",
           "7": "yes",
           "8": "yes",
-          "9": "no",
-          "10": "no",
-          "11": "no",
+          "9": "yes",
+          "10": "yes",
+          "11": "yes",
           "12": "yes",
           "13": "yes",
           "14": "yes",
@@ -318,7 +318,7 @@
         }
       }
     },
-    "update": "21.12.2026 20:35",
+    "update": "22.12.2026 07:17",
     "today": 1797890400
   },
   "preset": {
@@ -595,7 +595,7 @@
         "7": {}
       }
     },
-    "updateFact": "21.12.2026 20:35"
+    "updateFact": "22.12.2026 07:17"
   },
   "attention": null,
   "lastUpdateStatus": {
@@ -603,12 +603,12 @@
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-21T22:01:35.216Z",
-    "attempt": 3
+    "at": "2026-12-22T05:21:02.647Z",
+    "attempt": 4
   },
   "meta": {
     "schemaVersion": "1.0.0",
-    "contentHash": "e612c711f3094a807e33a730c2276230696ee1b84a77029fa1218bd12d9d8645",
+    "contentHash": "74a80ac5f65a51a4e37274b5840f60d91b980d3b57e96fccc7cb6157a4dfba45",
     "attentionHash": null
   },
   "regionAffiliation": "Івано-Франківська область"
