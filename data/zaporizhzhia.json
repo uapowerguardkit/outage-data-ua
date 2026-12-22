@@ -1,6 +1,6 @@
 {
   "regionId": "zaporizhzhia",
-  "lastUpdated": "2026-12-22T03:16:08.544Z",
+  "lastUpdated": "2026-12-22T04:15:57.198Z",
   "fact": {
     "data": {
       "1797890400": {
@@ -11,7 +11,7 @@
           "4": "yes",
           "5": "yes",
           "6": "yes",
-          "7": "no",
+          "7": "second",
           "8": "no",
           "9": "no",
           "10": "no",
@@ -38,7 +38,7 @@
           "5": "yes",
           "6": "yes",
           "7": "yes",
-          "8": "no",
+          "8": "yes",
           "9": "no",
           "10": "no",
           "11": "first",
@@ -89,8 +89,8 @@
           "4": "yes",
           "5": "yes",
           "6": "yes",
-          "7": "no",
-          "8": "no",
+          "7": "yes",
+          "8": "yes",
           "9": "no",
           "10": "no",
           "11": "first",
@@ -220,7 +220,7 @@
           "5": "yes",
           "6": "yes",
           "7": "yes",
-          "8": "no",
+          "8": "yes",
           "9": "no",
           "10": "no",
           "11": "no",
@@ -246,7 +246,7 @@
           "5": "yes",
           "6": "yes",
           "7": "yes",
-          "8": "second",
+          "8": "yes",
           "9": "no",
           "10": "no",
           "11": "no",
@@ -603,12 +603,12 @@
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-22T03:16:08.544Z",
-    "attempt": 6
+    "at": "2026-12-22T04:15:57.198Z",
+    "attempt": 7
   },
   "meta": {
     "schemaVersion": "1.0.0",
-    "contentHash": "2afd7d6d4cff70a89da780dad203c780ee56cfa1abf8b2006d8cafe41d4438bb",
+    "contentHash": "eb5b2331a0a128a9675f5f8701b3790d0f804898eec345686d8457af1ec90c25",
     "attentionHash": null
   },
   "regionAffiliation": "Запорізька область"
