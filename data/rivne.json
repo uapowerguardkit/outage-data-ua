@@ -1,6 +1,6 @@
 {
   "regionId": "rivne",
-  "lastUpdated": "2026-12-22T04:01:14.347Z",
+  "lastUpdated": "2026-12-22T04:31:08.135Z",
   "fact": {
     "data": {
       "1797890400": {
@@ -318,7 +318,7 @@
         }
       }
     },
-    "update": "22.12.2026 06:00",
+    "update": "22.12.2026 06:30",
     "today": 1797890400
   },
   "preset": {
@@ -595,7 +595,7 @@
         "7": {}
       }
     },
-    "updateFact": "22.12.2026 06:00"
+    "updateFact": "22.12.2026 06:30"
   },
   "attention": null,
   "lastUpdateStatus": {
@@ -603,12 +603,12 @@
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-22T04:01:14.347Z",
-    "attempt": 20
+    "at": "2026-12-22T04:31:08.135Z",
+    "attempt": 21
   },
   "meta": {
     "schemaVersion": "1.0.0",
-    "contentHash": "71e145a8b0ef5ea244c8db41e56ad47364830fd4c41cbf256d3eaa3b36c73faa",
+    "contentHash": "df8e7317933f29fa0c1e675e40018911205a1e1ee4775147e1d689f5a6f061fe",
     "attentionHash": null
   },
   "regionAffiliation": "Рівненська область"
