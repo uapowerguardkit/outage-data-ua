@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import timers from 'node:timers/promises';
 import { request } from 'playwright';
 import { PNG } from 'pngjs';
 import { fetchRegions } from '../scripts/lib/fetch-regions.js';
@@ -12,8 +14,12 @@ const proxy = 'http://proxy.invalid:8080';
 const today = '2026-02-01';
 const published = today + 'T09:00:00Z';
 
+function networkError(code) {
+  return new TypeError('fetch failed', { cause: { code } });
+}
+
 function timeout() {
-  throw new TypeError('fetch failed', { cause: { code: 'UND_ERR_CONNECT_TIMEOUT' } });
+  throw networkError('UND_ERR_CONNECT_TIMEOUT');
 }
 
 function png(width, height) {
@@ -36,10 +42,10 @@ async function scenario(t, region, direct, fallback) {
   const dispose = t.mock.fn();
   const open = t.mock.method(request, 'newContext', async ({ proxy }) => ({
     dispose,
-    async get(url) {
+    async get(url, { timeout }) {
       calls.push([proxy.server, url]);
-      const body = fallback();
-      return { status: () => 200, text: async () => body, body: async () => body };
+      const { status = 200, body } = fallback(timeout);
+      return { status: () => status, text: async () => body, body: async () => body };
     },
   }));
   async function run(flags) {
@@ -63,20 +69,68 @@ test('rivne does not inherit permission from another region on a direct timeout'
 });
 
 test('rivne retries the timed out page once via the shared proxy', async t => {
-  const { run, read, calls, source, dispose } = await scenario(t, 'rivne', timeout, () => 'recovered');
+  const { run, read, calls, source, dispose } = await scenario(t, 'rivne', timeout, () => ({ body: 'recovered' }));
   await run({ RIVNE_PROXY_ENABLED: 'true' });
   assert.deepEqual(calls, [['GET', source], [proxy, source]]);
   assert.equal(await read(), 'recovered');
   assert.equal(dispose.mock.callCount(), 1);
 });
 
-test('rivne stops after a failed fallback even when three attempts are configured', async t => {
-  const { run, calls, source, dispose, outputDir } = await scenario(t, 'rivne', timeout, timeout);
-  await assert.rejects(run({ RIVNE_PROXY_ENABLED: 'true' }), /No valid snapshot/);
-  assert.deepEqual(calls, [['GET', source], [proxy, source]]);
-  assert.equal(dispose.mock.callCount(), 1);
-  assert.deepEqual(await readdir(outputDir), []);
-});
+for (const [first, second, recovered] of [
+  [new DOMException('aborted', 'AbortError'), new DOMException('timeout', 'TimeoutError'), true],
+  [networkError('UND_ERR_HEADERS_TIMEOUT'), networkError('UND_ERR_BODY_TIMEOUT'), true],
+  [networkError('UND_ERR_CONNECT_TIMEOUT'), networkError('UND_ERR_CONNECT_TIMEOUT'), false],
+]) {
+  const outcome = recovered ? 'recovers' : 'stops';
+  test('rivne ' + outcome + ' on the final direct GET after ' + (first.cause?.code ?? first.name) + ' and a proxy timeout', async t => {
+    const timing = [];
+    t.mock.method(globalThis, 'setTimeout', (_, ms) => { timing.push(['direct', ms]); });
+    const sleep = t.mock.method(timers, 'setTimeout', async ms => { timing.push(['pause', ms]); });
+    // The HTTP client imports sleep as a named export.
+    syncBuiltinESMExports();
+    t.after(() => {
+      sleep.mock.restore();
+      syncBuiltinESMExports();
+    });
+    let attempts = 0;
+    const direct = () => {
+      if (++attempts === 1) throw first;
+      if (!recovered) timeout();
+      return new Response('recovered');
+    };
+    const fallback = ms => {
+      timing.push(['proxy', ms]);
+      throw second;
+    };
+    const { run, calls, source, dispose, read, outputDir } = await scenario(t, 'rivne', direct, fallback);
+    const result = run({ RIVNE_PROXY_ENABLED: 'true' });
+    if (recovered) {
+      await result;
+      assert.equal(await read(), 'recovered');
+    } else {
+      await assert.rejects(result, /No valid snapshot/);
+      assert.deepEqual(await readdir(outputDir), []);
+    }
+    assert.deepEqual(calls, [['GET', source], [proxy, source], ['GET', source]]);
+    assert.deepEqual(timing, [['direct', 6_000], ['proxy', 12_000], ['pause', 1_000], ['direct', 12_000]]);
+    assert.equal(dispose.mock.callCount(), 1);
+  });
+}
+
+for (const [region, reason, direct, fallback] of [
+  ['rivne', 'proxy HTTP 403', timeout, () => ({ status: 403, body: 'denied' })],
+  ['rivne', 'unknown proxy failure', timeout, () => { throw new Error('unavailable'); }],
+  ['rivne', 'direct HTTP 503 and proxy timeout', () => new Response(null, { status: 503 }), timeout],
+  ['sumy', 'two timeouts', timeout, timeout],
+]) {
+  test(region + ' stops after ' + reason + ' even with three attempts configured', async t => {
+    const { run, calls, source, dispose, outputDir } = await scenario(t, region, direct, fallback);
+    await assert.rejects(run({ [region.toUpperCase() + '_PROXY_ENABLED']: 'true' }), /No valid snapshot/);
+    assert.deepEqual(calls, [['GET', source], [proxy, source]]);
+    assert.equal(dispose.mock.callCount(), 1);
+    assert.deepEqual(await readdir(outputDir), []);
+  });
+}
 
 test('rivne never falls back on HTTP 403', async t => {
   const { run, open, calls, source } = await scenario(t, 'rivne', () => new Response(null, { status: 403 }));
@@ -101,7 +155,7 @@ test('sumy reads announcements directly and retries only the timed out image via
   const page = '<script>self.__next_f.push(' + JSON.stringify([1, frame]) + ')</script>';
   const image = png(780, 1862);
   const { run, calls, source, read } = await scenario(t, 'sumy',
-    url => url.pathname === '/sumy' ? new Response(page) : timeout(), () => image);
+    url => url.pathname === '/sumy' ? new Response(page) : timeout(), () => ({ body: image }));
   const env = await run({ SUMY_PROXY_ENABLED: 'true' });
   assert.deepEqual(calls, [['GET', source], ['GET', origin + '/table.png'], [proxy, origin + '/table.png']]);
   assert.ok(!Object.hasOwn(env, 'SUMY_PROXY_ENABLED'));

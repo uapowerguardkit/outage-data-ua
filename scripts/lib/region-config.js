@@ -45,7 +45,7 @@ const sharedProxy = new Map([
   ['zhytomyr', { pages: [''] }],
   ['zaporizhzhia', { pages: [''] }],
   ['chernivtsi', { pages: ['', '?next'] }],
-  ['rivne', { canFallback: configuredPage }],
+  ['rivne', { canFallback: configuredPage, timeoutRecoveryMs: 12_000 }],
   ['sumy', { canFallback: announcementOrImage }],
 ]);
 
@@ -55,6 +55,7 @@ export function proxyPolicy(region) {
     key: secretKeys(grant ? 'poltava' : region).proxyKey,
     pages: grant?.pages?.slice(),
     canFallback: grant?.canFallback,
+    timeoutRecoveryMs: grant?.timeoutRecoveryMs,
   };
 }
 

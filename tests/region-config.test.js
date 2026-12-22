@@ -62,7 +62,8 @@ test('only approved regions share a proxy key, each with its own permission', ()
 
 test('only fallback regions may request a proxy retry, with no up-front proxy pages', () => {
   for (const { id } of plugins) {
-    const { pages, canFallback } = proxyPolicy(id);
+    const { pages, canFallback, timeoutRecoveryMs } = proxyPolicy(id);
+    assert.equal(timeoutRecoveryMs, id === 'rivne' ? 12_000 : undefined);
     if (id === 'sumy' || id === 'rivne') {
       assert.equal(pages, undefined);
       assert.equal(typeof canFallback, 'function');

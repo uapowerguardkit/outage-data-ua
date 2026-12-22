@@ -18,8 +18,9 @@ const networkCodes = new Map([
   ['UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'TLS_ERROR'],
   ['ERR_TLS_CERT_ALTNAME_INVALID', 'TLS_ERROR'],
 ]);
+const timeouts = new Set(['CONNECT_TIMEOUT', 'HEADERS_TIMEOUT', 'BODY_TIMEOUT', 'TIMEOUT']);
 const transient = new Set([
-  'CONNECT_TIMEOUT', 'HEADERS_TIMEOUT', 'BODY_TIMEOUT', 'TIMEOUT', 'DNS_TEMPORARY',
+  ...timeouts, 'DNS_TEMPORARY',
   'CONNECTION_RESET', 'CONNECTION_REFUSED', 'NETWORK_UNREACHABLE',
   'HTTP_408', 'HTTP_500', 'HTTP_502', 'HTTP_503', 'HTTP_504',
 ]);
@@ -29,6 +30,10 @@ export function failureCode(error, fallback) {
   if (error instanceof PngError && pngCodes.has(error.code)) return error.code;
   if (error?.name === 'AbortError' || error?.name === 'TimeoutError') return 'TIMEOUT';
   return networkCodes.get(error?.cause?.code ?? error?.code) ?? fallback;
+}
+
+export function isTimeout(code) {
+  return timeouts.has(code);
 }
 
 export function isTransient(code) {

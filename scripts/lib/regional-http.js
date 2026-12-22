@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { maxImageBytes, validatePng } from './png.js';
-import { failureCode, isTransient, logDiagnostic, responseCode } from './regional-diagnostics.js';
+import { failureCode, isTimeout, isTransient, logDiagnostic, responseCode } from './regional-diagnostics.js';
 
 // A failed image has spent its own retry budget. Do not fetch the whole archive again.
 export class ImageDownloadError extends Error {}
@@ -60,7 +60,9 @@ function allowedImage(base, url) {
   return /\.[a-z]+$/.test(url.hostname) && base.hash.slice(8).toLowerCase().split(',').includes(url.hostname);
 }
 
-export function createRegionalHttp({ region, source, proxyUrl, proxyEnabled = false, proxyPages, canFallback }) {
+export function createRegionalHttp({
+  region, source, proxyUrl, proxyEnabled = false, proxyPages, canFallback, timeoutRecoveryMs,
+}) {
   const name = typeof region === 'string' && /^[a-z0-9-]+$/.test(region) ? region : 'region';
   let fallbackUsed = false;
   let client;
@@ -121,7 +123,15 @@ export function createRegionalHttp({ region, source, proxyUrl, proxyEnabled = fa
     if (eligible && isTransient(result.code) && !fallbackUsed && !closed) {
       // Reserve the one regional grant synchronously, before the next await.
       fallbackUsed = true;
-      result = await attempt(url, options, 'proxy', 'fallback');
+      const recoverTimeout = options.timeoutRecoveryMs && isTimeout(result.code);
+      const retry = recoverTimeout ? { ...options, timeoutMs: options.timeoutRecoveryMs } : options;
+      result = await attempt(url, retry, 'proxy', 'fallback');
+      // A short outage can outlast both connections. Only the approved page
+      // gets one final direct GET, and only when both attempts timed out.
+      if (recoverTimeout && isTimeout(result.code) && !closed) {
+        await sleep(1000);
+        if (!closed) result = await attempt(url, retry, 'direct', 'retry');
+      }
     } else if (options.png && (isTransient(result.code) || retryablePng.has(result.code))) {
       // Give a partial upload time to finish. Never switch to another edition.
       await sleep(200);
@@ -197,6 +207,7 @@ export function createRegionalHttp({ region, source, proxyUrl, proxyEnabled = fa
     const options = {
       method, headers: fallback ? {} : headers, form, encoding, png,
       timeoutMs: timeoutMs ?? (eligible ? 6_000 : 15_000),
+      timeoutRecoveryMs: timeoutRecoveryMs ? timeoutMs ?? timeoutRecoveryMs : undefined,
     };
     return download(url, options, proxied ? 'proxy' : 'direct', eligible);
   }
