@@ -1,6 +1,6 @@
 {
   "regionId": "lviv",
-  "lastUpdated": "2026-12-23T12:10:50.737Z",
+  "lastUpdated": "2026-12-23T14:05:49.012Z",
   "fact": {
     "data": {
       "1797976800": {
@@ -48,9 +48,9 @@
           "15": "yes",
           "16": "yes",
           "17": "yes",
-          "18": "no",
-          "19": "no",
-          "20": "no",
+          "18": "yes",
+          "19": "yes",
+          "20": "yes",
           "21": "yes",
           "22": "yes",
           "23": "yes",
@@ -230,9 +230,9 @@
           "15": "yes",
           "16": "yes",
           "17": "yes",
-          "18": "no",
-          "19": "no",
-          "20": "no",
+          "18": "yes",
+          "19": "yes",
+          "20": "yes",
           "21": "yes",
           "22": "yes",
           "23": "yes",
@@ -318,7 +318,7 @@
         }
       }
     },
-    "update": "23.12.2026 14:07",
+    "update": "23.12.2026 16:03",
     "today": 1797976800
   },
   "preset": {
@@ -595,7 +595,7 @@
         "7": {}
       }
     },
-    "updateFact": "23.12.2026 14:07"
+    "updateFact": "23.12.2026 16:03"
   },
   "attention": null,
   "lastUpdateStatus": {
@@ -603,12 +603,12 @@
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-23T12:10:50.737Z",
-    "attempt": 9
+    "at": "2026-12-23T14:05:49.012Z",
+    "attempt": 10
   },
   "meta": {
     "schemaVersion": "1.0.0",
-    "contentHash": "4822fccd4860f516e92588f8ca988f1aeb58e217e1bbad4f4d0a581139a1b061",
+    "contentHash": "b0373112c7196c7c255743b02ea4ba98904c0838f1cd5041b226024ffc1fef68",
     "attentionHash": null
   },
   "regionAffiliation": "Львівська область"
