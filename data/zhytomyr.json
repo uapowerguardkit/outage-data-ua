@@ -1,6 +1,6 @@
 {
   "regionId": "zhytomyr",
-  "lastUpdated": "2026-12-23T09:01:19.729Z",
+  "lastUpdated": "2026-12-23T09:31:12.035Z",
   "fact": {
     "data": {
       "1797976800": {
@@ -17,7 +17,7 @@
           "10": "yes",
           "11": "yes",
           "12": "yes",
-          "13": "no",
+          "13": "yes",
           "14": "no",
           "15": "no",
           "16": "yes",
@@ -43,7 +43,7 @@
           "10": "yes",
           "11": "yes",
           "12": "yes",
-          "13": "no",
+          "13": "yes",
           "14": "no",
           "15": "no",
           "16": "yes",
@@ -173,7 +173,7 @@
           "10": "yes",
           "11": "yes",
           "12": "yes",
-          "13": "no",
+          "13": "yes",
           "14": "no",
           "15": "no",
           "16": "yes",
@@ -199,7 +199,7 @@
           "10": "yes",
           "11": "yes",
           "12": "yes",
-          "13": "no",
+          "13": "yes",
           "14": "no",
           "15": "no",
           "16": "yes",
@@ -603,12 +603,12 @@
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-23T09:01:19.729Z",
-    "attempt": 92
+    "at": "2026-12-23T09:31:12.035Z",
+    "attempt": 93
   },
   "meta": {
     "schemaVersion": "1.0.0",
-    "contentHash": "604c7356500343830b0a23e1d04c7e014b7040672bc259e88e57ea860cb7533d",
+    "contentHash": "4e9c4c9989aa1c114acc4628184db0eee2b90b4d11e5693c21ec420c690412cb",
     "attentionHash": null
   },
   "regionAffiliation": "Житомирська область"
