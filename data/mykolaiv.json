@@ -1,6 +1,6 @@
 {
   "regionId": "mykolaiv",
-  "lastUpdated": "2026-12-23T14:45:53.472Z",
+  "lastUpdated": "2026-12-23T16:31:06.226Z",
   "fact": {
     "data": {
       "1797976800": {
@@ -27,8 +27,8 @@
           "20": "maybe",
           "21": "yes",
           "22": "yes",
-          "23": "second",
-          "24": "first"
+          "23": "maybe",
+          "24": "maybe"
         },
         "GPV1.2": {
           "1": "maybe",
@@ -49,8 +49,8 @@
           "16": "yes",
           "17": "maybe",
           "18": "maybe",
-          "19": "second",
-          "20": "first",
+          "19": "maybe",
+          "20": "maybe",
           "21": "yes",
           "22": "yes",
           "23": "maybe",
@@ -179,8 +179,8 @@
           "16": "maybe",
           "17": "yes",
           "18": "yes",
-          "19": "second",
-          "20": "first",
+          "19": "maybe",
+          "20": "maybe",
           "21": "maybe",
           "22": "maybe",
           "23": "yes",
@@ -207,8 +207,8 @@
           "18": "yes",
           "19": "maybe",
           "20": "maybe",
-          "21": "second",
-          "22": "first",
+          "21": "maybe",
+          "22": "maybe",
           "23": "yes",
           "24": "yes"
         },
@@ -259,8 +259,8 @@
           "18": "maybe",
           "19": "yes",
           "20": "yes",
-          "21": "second",
-          "22": "first",
+          "21": "maybe",
+          "22": "maybe",
           "23": "maybe",
           "24": "maybe"
         },
@@ -287,8 +287,8 @@
           "20": "yes",
           "21": "maybe",
           "22": "maybe",
-          "23": "second",
-          "24": "first"
+          "23": "maybe",
+          "24": "maybe"
         },
         "GPV6.2": {
           "1": "yes",
@@ -311,8 +311,8 @@
           "18": "maybe",
           "19": "yes",
           "20": "yes",
-          "21": "second",
-          "22": "first",
+          "21": "maybe",
+          "22": "maybe",
           "23": "maybe",
           "24": "maybe"
         }
@@ -603,12 +603,12 @@
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-23T14:45:53.472Z",
-    "attempt": 19
+    "at": "2026-12-23T16:31:06.226Z",
+    "attempt": 20
   },
   "meta": {
     "schemaVersion": "1.0.0",
-    "contentHash": "a7ad5418f6094c9d0843d8de990f37f5268a3b54d50121ed68e434c2fbb27d93",
+    "contentHash": "57c36355417162fb26fe60247ef72fd5bdc423822f2dd19bd693bd78a217e078",
     "attentionHash": null
   },
   "regionAffiliation": "Миколаївська область"
