@@ -1,6 +1,6 @@
 {
   "regionId": "zhytomyr",
-  "lastUpdated": "2026-12-24T11:31:23.757Z",
+  "lastUpdated": "2026-12-24T12:01:18.746Z",
   "fact": {
     "data": {
       "1798063200": {
@@ -71,8 +71,8 @@
           "12": "yes",
           "13": "yes",
           "14": "yes",
-          "15": "no",
-          "16": "no",
+          "15": "yes",
+          "16": "yes",
           "17": "no",
           "18": "yes",
           "19": "yes",
@@ -97,8 +97,8 @@
           "12": "yes",
           "13": "yes",
           "14": "yes",
-          "15": "no",
-          "16": "no",
+          "15": "yes",
+          "16": "yes",
           "17": "no",
           "18": "yes",
           "19": "yes",
@@ -227,8 +227,8 @@
           "12": "yes",
           "13": "yes",
           "14": "yes",
-          "15": "no",
-          "16": "no",
+          "15": "yes",
+          "16": "yes",
           "17": "no",
           "18": "yes",
           "19": "yes",
@@ -253,8 +253,8 @@
           "12": "yes",
           "13": "yes",
           "14": "yes",
-          "15": "no",
-          "16": "no",
+          "15": "yes",
+          "16": "yes",
           "17": "no",
           "18": "yes",
           "19": "yes",
@@ -318,7 +318,7 @@
         }
       }
     },
-    "update": "24.12.2026 13:30",
+    "update": "24.12.2026 14:00",
     "today": 1798063200
   },
   "preset": {
@@ -595,7 +595,7 @@
         "7": {}
       }
     },
-    "updateFact": "24.12.2026 13:30"
+    "updateFact": "24.12.2026 14:00"
   },
   "attention": null,
   "lastUpdateStatus": {
@@ -603,12 +603,12 @@
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-24T11:31:23.757Z",
-    "attempt": 158
+    "at": "2026-12-24T12:01:18.746Z",
+    "attempt": 159
   },
   "meta": {
     "schemaVersion": "1.0.0",
-    "contentHash": "e1f83033ebaf33fe3f2d9417a40d0fefe3e9fc1de4d5ee64447af8b0539bf373",
+    "contentHash": "75910ca91afc83cec25fe86bf70ad5dba93f7abdbb0467d995e1ff8941b958c4",
     "attentionHash": null
   },
   "regionAffiliation": "Житомирська область"
