@@ -1,6 +1,6 @@
 {
   "regionId": "kharkiv",
-  "lastUpdated": "2026-12-24T18:31:11.117Z",
+  "lastUpdated": "2026-12-24T18:40:56.181Z",
   "fact": {
     "data": {
       "1798063200": {
@@ -391,7 +391,7 @@
           "18": "yes",
           "19": "yes",
           "20": "yes",
-          "21": "no",
+          "21": "second",
           "22": "no",
           "23": "no",
           "24": "no"
@@ -417,7 +417,7 @@
           "18": "yes",
           "19": "yes",
           "20": "yes",
-          "21": "no",
+          "21": "second",
           "22": "no",
           "23": "no",
           "24": "no"
@@ -917,12 +917,12 @@
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-24T18:31:11.117Z",
-    "attempt": 7
+    "at": "2026-12-24T18:40:56.181Z",
+    "attempt": 8
   },
   "meta": {
     "schemaVersion": "1.0.0",
-    "contentHash": "5e8ca891571e890a03278b976550204b72555f17fe66bd2c0fdd9e6728dda469",
+    "contentHash": "d314f7ec3094ca0f088464b171199fb642170d95801d89214ebd03fc250dbbd3",
     "attentionHash": null
   },
   "regionAffiliation": "Харківська область"
