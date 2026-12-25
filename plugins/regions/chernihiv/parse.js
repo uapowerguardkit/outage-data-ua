@@ -1,5 +1,6 @@
 import { kyivDates, pad2, partsAt } from '../../../scripts/lib/kyiv-time.js';
 import { width, height, rows, readLine } from './digits.js';
+import { verifyNotice } from './notice.js';
 
 function readCard(pixels, index) {
   const x = [19, 170, 321][index % 3];
@@ -8,6 +9,10 @@ function readCard(pixels, index) {
   if (label !== Math.floor(index / 2 + 1) + '.' + (index % 2 + 1)) throw new Error('Unexpected queue label');
   const lines = rows(pixels, x + 24, x + 128, y + 31, y + 130);
   const icons = rows(pixels, x + 3, x + 22, y + 30, y + 130, 95);
+  if (lines.length === 3 && icons.length === 1 && Math.abs(icons[0][0] - lines[2][0]) <= 2) {
+    verifyNotice(pixels, x, y, lines);
+    return { label, intervals: [] };
+  }
   if (!lines.length || lines.length > 4 || icons.length !== lines.length) throw new Error('Missing queue intervals');
   const intervals = [];
   for (const [i, [top, bottom]] of lines.entries()) {

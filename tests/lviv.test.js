@@ -18,6 +18,7 @@ function edition(status, stamp, date = '29.03.2026') {
 const first = edition(off, '20:10 28.03.2026');
 const later = edition(on, '09:19 29.03.2026');
 const next = edition(off, '16:00 29.03.2026', '30.03.2026');
+const previous = edition(off, '10:00 28.03.2026', '28.03.2026');
 function parse(current, pending = '', history = []) {
   const menuItems = [
     { name: 'Tomorrow', rawHtml: pending },
@@ -67,6 +68,30 @@ test('region lviv distinguishes an explicit all-day on state, missing data and a
   assert.deepEqual(broken.failedDays, [tomorrow]);
   assert.deepEqual(Object.keys(broken.fact.data), [today]);
   assert.throws(() => parse('', next, [first]));
+});
+
+test('region lviv keeps today pending only with a recognized past archive', () => {
+  const pending = parse('', '', ['', previous.replace('Розклад', 'Графік')]);
+  assert.deepEqual(pending.fact, { today: Number(today), data: {}, update: null });
+  assert.deepEqual(pending.failedDays, []);
+  assert.deepEqual(pending.preset.data, parse(first).preset.data);
+  const withTomorrow = parse('', next, [previous]);
+  assert.deepEqual(Object.keys(withTomorrow.fact.data), [tomorrow]);
+  assert.equal(withTomorrow.fact.update, '29.03.2026 16:00');
+});
+
+test('region lviv rejects ambiguous empty tabs and unverified or conflicting archives', () => {
+  for (const current of [null, undefined, ' ', '<p></p>']) assert.throws(() => parse(current, '', [previous]));
+  for (const history of [[], [''], ['unrecognized'], [previous.replace(off, '')], [previous, next],
+    [previous, first.replace('29.03.2026', '29.<b>03</b>.2026')], [previous, previous.replace(off, on)]]) {
+    assert.throws(() => parse('', '', history));
+  }
+  assert.throws(() => parse('', first, [previous]));
+  const tab = { name: 'Today', rawHtml: '' };
+  for (const tabs of [[], [tab, tab]]) {
+    const menuItems = [...tabs, { name: 'History', children: [{ rawHtml: previous }] }];
+    assert.throws(() => region.parse(JSON.stringify({ 'hydra:member': [{ menuItems }] }), schedule, now));
+  }
 });
 
 test('region lviv rejects expired, conflicting, malformed or incomplete schedules', () => {

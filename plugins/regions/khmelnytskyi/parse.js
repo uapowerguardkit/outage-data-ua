@@ -26,9 +26,9 @@ function notices(text) {
   return byDate;
 }
 
-function parseDay(sections, schedule) {
+function parseDay(sections, schedule, historical = false) {
   const [rows, duplicate] = sections;
-  if (duplicate || rows?.length !== 12) throw new Error('Expected one complete dated schedule');
+  if (duplicate || !rows?.length || (!historical && rows.length !== 12)) throw new Error('Expected one complete dated schedule');
   const queues = {};
   for (const row of rows) {
     const match = /^Підчерга ([1-6]\.[12])\s*[-–—:]\s*(.+)$/iu.exec(row);
@@ -50,6 +50,12 @@ export default function parse(html, schedule, now = Date.now()) {
   const text = schedule.textFromBlock(html, 'post');
   if (!text) throw new Error('Missing schedule notice');
   const sections = notices(text);
+  const yesterday = new Date(Date.parse(today) - 86_400_000).toISOString().slice(0, 10);
+  if (sections.size === 1 && sections.has(yesterday) && !text.includes(today.split('-').reverse().join('.'))) {
+    // Yesterday's notice may list only affected queues. Never reuse its hours today.
+    parseDay(sections.get(yesterday), schedule, true);
+    return schedule.fromHalfHours({ today, days: {}, pendingGroups: schedule.standardGroups });
+  }
   const days = { [today]: parseDay(sections.get(today) ?? [], schedule) };
   const failedDays = [];
   if (sections.has(tomorrow)) {

@@ -50,6 +50,9 @@ export default function parse(snapshot, schedule, now = Date.now()) {
     }
   }
   const [today, tomorrow] = kyivDates(now);
+  if (groups.every(group => !rows[group].length)) {
+    return schedule.fromHalfHours({ today, days: {}, pendingGroups: groups });
+  }
   const current = readDay(rows, today, schedule);
   if (!current) throw new Error('Missing current schedule');
   const days = { [today]: current.queues };

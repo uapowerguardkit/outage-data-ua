@@ -62,7 +62,8 @@ export function makeParser(validateLabels) {
       if (readDate(image, columns) !== date) throw new Error('Unexpected image date');
       return readRows(image);
     }
-    const days = { [today]: readDay(feed.today, today) };
+    const pending = feed.today?.pending === true && Object.keys(feed.today).length === 1;
+    const days = pending ? {} : { [today]: readDay(feed.today, today) };
     const failedDays = [];
     if (Object.hasOwn(feed, 'tomorrow')) {
       try {
@@ -71,6 +72,6 @@ export function makeParser(validateLabels) {
         failedDays.push(tomorrow);
       }
     }
-    return schedule.fromHalfHours({ today, days, failedDays });
+    return schedule.fromHalfHours({ today, days, failedDays, pendingGroups: pending ? schedule.standardGroups : undefined });
   };
 }

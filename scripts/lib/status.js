@@ -116,6 +116,7 @@ export async function writeStatus({ parsed, skipped, now = Date.now(), runId = p
   regions.sort((a, b) => a.name.localeCompare(b.name, 'uk'));
   for (const { id, name } of regions) {
     const data = await readJsonIfPresent(`data/${id}.json`);
+    const days = publishedDays(data);
     const last = parsed[id] ? kyivTime(parsed[id]) : times.get(id) ?? (data?.lastUpdated ? kyivTime(data.lastUpdated) : '—');
     let result = 'Не перевірявся';
     if (Object.hasOwn(parsed, id)) {
@@ -132,6 +133,17 @@ export async function writeStatus({ parsed, skipped, now = Date.now(), runId = p
         updated++;
         result = '✅ Оновлено';
       } else result = '✅ Без змін';
+      if (parsed[id] && !skipped.includes(id) && data?.fact && !days.has(today)) {
+        result += ' · розкладу на сьогодні немає';
+      }
+      if (parsed[id] && !skipped.includes(id) && (id === 'cherkasy' || id === 'kirovohrad')) {
+        const coverage = /^(short|merged):([1-9]|1[01])$/.exec((await readOptional(`regional-status/${id}.txt`)).trim());
+        if (coverage) {
+          const omitted = Number(coverage[2]);
+          result += ` · підчерг у публікації: ${12 - omitted}/12, доповнено за правилом \`yes\`: ${omitted}`;
+          if (coverage[1] === 'merged') result += ' · об’єднано 2 редакції';
+        }
+      }
     }
     const count = await availableImages(id);
     const delta = changed.get(id) ?? 0;
@@ -142,7 +154,6 @@ export async function writeStatus({ parsed, skipped, now = Date.now(), runId = p
     const files = data?.fact ? expectedImages(data) : [];
     const missing = await missingImages(`images/${id}`, files);
     if (files.length && !missing.size) complete++;
-    const days = publishedDays(data);
     if (days.has(today)) current++;
     if (days.has(tomorrow)) next++;
     const dates = [...days.keys()].sort();

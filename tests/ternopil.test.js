@@ -117,6 +117,19 @@ test('region ternopil selects public labels only, drops metadata and closes the 
   assert.equal(Object.keys(parse(JSON.parse(html)).fact.data[today]).length, 12);
 });
 
+test('region ternopil requires zero results for every verified selection before reporting pending', async () => {
+  const { context, responses } = browser();
+  for (const [, feed] of responses) {
+    if (!Object.hasOwn(feed, 'hydra:member')) continue;
+    feed['hydra:member'] = null;
+    feed['hydra:totalItems'] = 0;
+  }
+  const { html } = await region.fetch({ context, url });
+  const { fact, preset } = parse(JSON.parse(html));
+  assert.deepEqual(fact.data, {});
+  assert.equal(Object.keys(preset.data).length, 12);
+});
+
 test('region ternopil validates selections before navigation and fails closed on empty or mismatched replies', async () => {
   for (const value of [address, url + '&1.1=A', url + '&x=A', url + '%7CZ']) {
     await assert.rejects(region.fetch({ url: value }), /selection/);

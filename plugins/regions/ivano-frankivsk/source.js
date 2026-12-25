@@ -13,7 +13,7 @@ export async function fetchQueues({ url, request }) {
     } catch {
       throw new Error('Invalid queue response');
     }
-    if (!Array.isArray(days) || !days.length) throw new Error('Missing queue schedule');
+    if (!Array.isArray(days)) throw new Error('Missing queue schedule');
     return [group, days];
   }
 
@@ -21,5 +21,7 @@ export async function fetchQueues({ url, request }) {
   for (let i = 0; i < groups.length; i += batchSize) {
     rows.push(...await Promise.all(groups.slice(i, i + batchSize).map(fetchQueue)));
   }
+  const empty = rows.filter(([, days]) => !days.length).length;
+  if (empty && empty !== groups.length) throw new Error('Missing queue schedule');
   return { ok: true, html: JSON.stringify(Object.fromEntries(rows)) };
 }

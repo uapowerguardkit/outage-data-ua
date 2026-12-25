@@ -137,6 +137,9 @@ function emptySchedule(regionId) {
 
 function buildOutput(regionId, affiliation, existing, parsed) {
   const { fact, preset, attention, failedDays, hashInput } = parsed;
+  if (parsed.pending && Object.keys(existing?.fact?.data ?? {}).some(day => Number(day) >= fact.today && !Object.hasOwn(fact.data, day))) {
+    throw new Error('Pending schedule would replace published data');
+  }
   for (const day of failedDays) {
     const previous = existing?.fact?.data?.[day];
     if (previous) fact.data[day] = previous;
@@ -186,9 +189,9 @@ export function parseFile({ region, input, output, pretty, strict = false }) {
     const html = fs.readFileSync(input, 'utf8');
     const started = performance.now();
     let stage = 'PARSE';
-    let result;
+    let result, parsed;
     try {
-      const parsed = plugin.parse(html, schedule);
+      parsed = plugin.parse(html, schedule);
       stage = 'VALIDATE';
       validateSchedule(parsed);
       result = buildOutput(region, plugin.affiliation, existing, parsed);
@@ -204,6 +207,11 @@ export function parseFile({ region, input, output, pretty, strict = false }) {
       return fail(422, 'Invalid regional schedule', plugin.skipInitialError);
     }
     const bytes = save(result);
+    if (strict && process.env.GITHUB_OUTPUT && Number.isInteger(parsed.omittedGroups) &&
+        parsed.omittedGroups > 0 && parsed.omittedGroups < 12) {
+      const mode = parsed.mergedEditions === 2 ? 'merged' : 'short';
+      fs.appendFileSync(process.env.GITHUB_OUTPUT, `coverage=${mode}:${parsed.omittedGroups}\n`);
+    }
     logFactSummary(region, result.fact);
     console.log(`[OK] Parsed ${region} → ${output} (bytes=${bytes})`);
     return true;

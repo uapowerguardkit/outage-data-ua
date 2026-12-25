@@ -123,12 +123,28 @@ test('Cherkasy rejects an article whose title or timestamp disagrees with the in
   }
 });
 
-test('Cherkasy rejects incomplete, ambiguous or misdated schedules for today', () => {
+test('Cherkasy fills omitted queues only within the edition window', async t => {
+  const short = { ...original, rows: original.rows.slice(4) };
+  mockNews(t, [['base', short]], { base: short });
+  const { ok, html } = await fetchNews();
+  assert.equal(ok, true);
+  const { fact, omittedGroups } = region.parse(html, schedule);
+  assert.equal(omittedGroups, 4);
+  assert.equal(Object.keys(fact.data[today]).length, 12);
+  assert.ok(Object.values(fact.data[today]['GPV1.1']).every(state => state === 'yes'));
+  assert.equal(fact.data[today]['GPV3.1'][9], 'no');
+  const corrected = parse([original, { ...revision, rows: revision.rows.slice(4) }]);
+  const hours = corrected.fact.data[today]['GPV1.1'];
+  assert.equal(hours[10], 'first');
+  assert.equal(hours[11], 'yes');
+});
+
+test('Cherkasy rejects empty, ambiguous or misdated schedules for today', () => {
   assert.throws(() => parse([revision]), /Missing initial/);
   assert.throws(() => parse([original, revision, revision]), /Ambiguous revision/);
   assert.throws(() => parse([{ ...original, updated: '19.12.2026 19:23' }]), /publication date/);
   assert.throws(() => parse([{ ...original, title: title(20) }]), /Incomplete/);
-  assert.throws(() => parse([{ ...original, rows: original.rows.slice(1) }]), /Incomplete/);
+  assert.throws(() => parse([{ ...original, rows: [] }]), /Incomplete/);
   for (const first of ['2.1: 01:00-02:00', '7.1: 01:00-02:00', '1.1: 00:15-01:00', '1.1: 06:00-05:00', '1.1: 23:00-24:30']) {
     const invalid = { ...original, rows: [first, ...original.rows.slice(1)] };
     assert.throws(() => parse([invalid]), /queue|interval|range/, first);

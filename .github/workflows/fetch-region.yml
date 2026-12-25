@@ -71,6 +71,14 @@ jobs:
         if: steps.source.outputs.configured == 'true'
         run: npm ci --ignore-scripts --no-audit --no-fund
 
+      - name: Prepare offline Ukrainian text recognition
+        if: steps.source.outputs.configured == 'true' && inputs.region == 'chernihiv'
+        run: |
+          if ! command -v tesseract || ! tesseract --list-langs | grep -qx ukr; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends tesseract-ocr tesseract-ocr-ukr
+          fi
+
       - name: Cache Playwright browsers
         id: playwright-cache
         if: steps.source.outputs.configured == 'true' && inputs.browser
@@ -132,8 +140,15 @@ jobs:
           echo "::warning::No verified schedule for $REGION. Keeping the published snapshot."
           printf '%s\n' "$CATEGORY" > "$RUNNER_TEMP/$REGION.txt"
 
-      - name: Share only the failure category
-        if: "!cancelled() && steps.normalize.outcome != 'success'"
+      - name: Record abbreviated schedule coverage
+        if: steps.normalize.outcome == 'success' && steps.normalize.outputs.coverage != ''
+        env:
+          REGION: ${{ inputs.region }}
+          COVERAGE: ${{ steps.normalize.outputs.coverage }}
+        run: printf '%s\n' "$COVERAGE" > "$RUNNER_TEMP/$REGION.txt"
+
+      - name: Share the failure category or schedule coverage
+        if: "!cancelled() && (steps.normalize.outcome != 'success' || steps.normalize.outputs.coverage != '')"
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: status-${{ inputs.region }}

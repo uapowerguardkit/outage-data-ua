@@ -29,6 +29,16 @@ test('region khmelnytskyi uses Kyiv dates, half hours and explicit uninterrupted
   }
 });
 
+test('region khmelnytskyi keeps yesterday-only notices separate from today across a month boundary', () => {
+  const { fact, preset } = parse(notice('31.01.2026', rows.slice(0, 7)));
+  assert.equal(String(fact.today), today);
+  assert.deepEqual(fact.data, {});
+  assert.equal(Object.keys(preset.data).length, 12);
+  assert.throws(() => parse(notice('30.01.2026')));
+  assert.throws(() => parse(notice('31.01.2026', [rows[0], rows[0]])));
+  assert.throws(() => parse(notice('31.01.2026') + notice('01.02.2026', rows.slice(1))));
+});
+
 test('region khmelnytskyi separates absent and incomplete next-day data', () => {
   const current = notice('01.02.2026');
   assert.deepEqual(parse(current).failedDays, []);

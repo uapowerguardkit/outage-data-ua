@@ -55,6 +55,7 @@ function dayEpoch(date) {
 }
 
 const HALF_STATES = new Set(['on', 'off', 'maybe']);
+export const standardGroups = Object.freeze(Array.from({ length: 12 }, (_, i) => `${Math.floor(i / 2) + 1}.${i % 2 + 1}`));
 
 function groupHours(group, halves) {
   if (!Array.isArray(halves) || halves.length !== 48) {
@@ -74,8 +75,8 @@ function groupHours(group, halves) {
 
 // One row per queue, in Kyiv wall-clock order. Missing days and failed requests are
 // deliberately distinct: only the latter are eligible for recovery from a prior run.
-export function fromHalfHours({ today, days, update = null, attention = null, failedDays = [] }) {
-  if (!Object.hasOwn(days, today)) throw new Error(`Missing schedule for ${today}`);
+export function fromHalfHours({ today, days, update = null, attention = null, failedDays = [], pendingGroups }) {
+  if (!Object.hasOwn(days, today) && !pendingGroups?.length) throw new Error(`Missing schedule for ${today}`);
   const data = {};
   for (const [date, rows] of Object.entries(days)) {
     const groups = {};
@@ -87,9 +88,18 @@ export function fromHalfHours({ today, days, update = null, attention = null, fa
     data[dayEpoch(date)] = groups;
   }
   const groupKeys = new Set(Object.values(data).flatMap(Object.keys));
+  if (pendingGroups !== undefined) {
+    const keys = new Set(pendingGroups.map(group => `GPV${group}`));
+    if (Object.hasOwn(days, today) || keys.size !== pendingGroups.length ||
+        [...keys].some(key => !groupPattern.test(key)) || [...groupKeys].some(key => !keys.has(key))) {
+      throw new Error('Invalid pending schedule');
+    }
+    for (const key of keys) groupKeys.add(key);
+  }
   return {
     fact: { data, update, today: dayEpoch(today) },
     preset: buildPreset(groupKeys, update),
+    ...(pendingGroups && { pending: true }),
     attention,
     failedDays: failedDays.map(date => {
       if (Object.hasOwn(days, date)) throw new Error(`Conflicting schedule for ${date}`);

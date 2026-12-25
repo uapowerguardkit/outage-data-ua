@@ -146,7 +146,7 @@ test('strict fetching reports only known snapshot reasons and lookup codes', asy
   const run = () => fetchRegions({
     sources: { [id]: 'https://example.invalid/private' }, onlyRegion: id, outputDir, env: { FETCH_STRICT: '1' },
   });
-  t.mock.method(globalThis, 'fetch', async () => new Response('[]'));
+  t.mock.method(globalThis, 'fetch', async () => new Response('{}'));
   await assert.rejects(run(), /No valid snapshot/);
   assert.match(warn.mock.calls.at(-1).arguments[0], /SNAPSHOT \| 1\/1 \| MISSING_QUEUE_SCHEDULE/);
   const lookup = new Error('Public schedule unavailable');

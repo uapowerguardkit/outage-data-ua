@@ -87,6 +87,15 @@ test('region chernivtsi reads the next tab independently of a confirmed hidden d
   assert.throws(() => parse({ page, bulletin: '', next: table(next) }), /Unconfirmed/);
 });
 
+test('region chernivtsi leaves a hidden day unpublished when the feed only covers past dates', () => {
+  const bulletin = confirmed.replace('2026-12-31', '2026-12-29').replace(first, '29.12.2026');
+  const { fact, preset } = parse({ page: hidden, bulletin, next: table(next) });
+  assert.equal(fact.data[today], undefined);
+  assert.equal(fact.data[tomorrow].GPV12[1], 'no');
+  assert.equal(Object.keys(preset.data).length, 12);
+  assert.throws(() => parse({ page: hidden, bulletin: bulletin + post('11:00', 'Зміни') }));
+});
+
 test('region chernivtsi requires dated confirmation before interpreting a hidden current day', async () => {
   const feed = post('08:00', 'Оновлення на ' + first) + confirmed + post('11:00', 'План на ' + next);
   const { fact, calls } = await snapshot(rollover + table(next), feed);

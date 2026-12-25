@@ -59,7 +59,7 @@ async function search(page, { groups, town, street }, previous) {
   const feed = await readResponse(page, url => url.searchParams.has('group[]'),
     page.getByRole('button', { name: 'Знайти', exact: true }));
   const rows = feed['hydra:member'];
-  if (Array.isArray(rows) && !rows.length) throw new LookupError('LOOKUP_EMPTY');
+  if (feed['hydra:totalItems'] === 0 && (rows === null || (Array.isArray(rows) && !rows.length))) return [];
   if (!Array.isArray(rows) || rows.length > 2 || feed['hydra:totalItems'] !== rows.length ||
       new Set(rows.map(row => row.dateGraph)).size !== rows.length) {
     throw new Error('Incomplete public schedule');
@@ -78,9 +78,14 @@ async function collect(page, { address, points }) {
     ? route.abort() : route.continue());
   await page.goto(address, { waitUntil: 'domcontentloaded', timeout: 12_000 });
   const rows = [];
+  let empty = 0;
   for (const [index, point] of points.entries()) {
-    rows.push(...await search(page, point, points[index - 1]));
+    const records = await search(page, point, points[index - 1]);
+    if (!records.length) empty++;
+    rows.push(...records);
   }
+  if (empty && rows.length) throw new LookupError('LOOKUP_EMPTY');
+  if (empty === points.length) return { ok: true, html: JSON.stringify({ pendingGroups: mainGroups }) };
   return { ok: true, html: JSON.stringify(rows) };
 }
 
