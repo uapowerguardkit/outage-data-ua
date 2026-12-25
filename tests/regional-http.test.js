@@ -221,6 +221,16 @@ function regionalFallback(overrides) {
 
 const fallback = { fallback: 'proxy' };
 
+test('sumy does not retry other pages or a denied announcement request', async t => {
+  const direct = t.mock.method(globalThis, 'fetch', async url =>
+    new Response(null, { status: url.search === '?page=3' ? 403 : 503 }));
+  const http = createRegionalHttp({ source, region: 'sumy', canRetryPage: proxyPolicy('sumy').canRetryPage });
+  t.after(() => http.close());
+  assert.equal((await http.request('?page=4', fallback)).status, 503);
+  assert.equal((await http.request('?page=3', fallback)).status, 403);
+  assert.equal(direct.mock.callCount(), 2);
+});
+
 test('only an approved GET can use fallback, after a transient failure of the same URL', async t => {
   const direct = t.mock.method(globalThis, 'fetch', async () => new Response('not ready', { status: 503 }));
   const get = t.mock.fn(async () => ({ status: () => 200, text: async () => 'ok' }));

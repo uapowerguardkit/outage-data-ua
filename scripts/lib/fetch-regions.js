@@ -78,9 +78,11 @@ export async function fetchRegions({
     }
     const url = sources[region];
     const enabled = proxies.has(region);
-    const { pages: proxyPages, canFallback, timeoutRecoveryMs } = enabled ? proxyPolicy(region) : {};
+    const policy = proxyPolicy(region);
+    const { pages: proxyPages, canFallback, timeoutRecoveryMs } = enabled ? policy : {};
     const http = createRegionalHttp({
       region, source: url, proxyPages, canFallback, timeoutRecoveryMs,
+      canRetryPage: policy.canRetryPage,
       proxyEnabled: enabled, proxyUrl: proxies.get(region),
     });
     try {

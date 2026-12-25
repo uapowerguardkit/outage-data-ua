@@ -61,7 +61,7 @@ function allowedImage(base, url) {
 }
 
 export function createRegionalHttp({
-  region, source, proxyUrl, proxyEnabled = false, proxyPages, canFallback, timeoutRecoveryMs,
+  region, source, proxyUrl, proxyEnabled = false, proxyPages, canFallback, canRetryPage, timeoutRecoveryMs,
 }) {
   const name = typeof region === 'string' && /^[a-z0-9-]+$/.test(region) ? region : 'region';
   let fallbackUsed = false;
@@ -120,22 +120,24 @@ export function createRegionalHttp({
 
   async function download(url, options, route, eligible) {
     let result = await attempt(url, options, route, 'initial');
+    let finalDirect;
     if (eligible && isTransient(result.code) && !fallbackUsed && !closed) {
       // Reserve the one regional grant synchronously, before the next await.
       fallbackUsed = true;
       const recoverTimeout = options.timeoutRecoveryMs && isTimeout(result.code);
       const retry = recoverTimeout ? { ...options, timeoutMs: options.timeoutRecoveryMs } : options;
       result = await attempt(url, retry, 'proxy', 'fallback');
-      // A short outage can outlast both connections. Only the approved page
-      // gets one final direct GET, and only when both attempts timed out.
-      if (recoverTimeout && isTimeout(result.code) && !closed) {
-        await sleep(1000);
-        if (!closed) result = await attempt(url, retry, 'direct', 'retry');
-      }
+      if (recoverTimeout && isTimeout(result.code)) finalDirect = retry;
     } else if (options.png && (isTransient(result.code) || retryablePng.has(result.code))) {
       // Give a partial upload time to finish. Never switch to another edition.
       await sleep(200);
       if (!closed) result = await attempt(url, options, 'direct', 'retry');
+    }
+    // A previous page may already have consumed the region's only proxy request.
+    if (options.retryPage && isTransient(result.code)) finalDirect = options;
+    if (finalDirect && !closed) {
+      await sleep(1000);
+      if (!closed) result = await attempt(url, finalDirect, 'direct', 'retry');
     }
     if (options.png && result.code !== 'OK') throw new ImageDownloadError('Schedule image request failed');
     if (result.code === 'PROXY_UNAVAILABLE') throw new Error('Regional proxy unavailable');
@@ -206,6 +208,7 @@ export function createRegionalHttp({
     // retries and the legacy proxy routes unchanged when no fallback is granted.
     const options = {
       method, headers: fallback ? {} : headers, form, encoding, png,
+      retryPage: fallback === 'proxy' && canRetryPage?.(base, url, encoding) === true,
       timeoutMs: timeoutMs ?? (eligible ? 6_000 : 15_000),
       timeoutRecoveryMs: timeoutRecoveryMs ? timeoutMs ?? timeoutRecoveryMs : undefined,
     };
