@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import childProcess from 'node:child_process';
 import { test } from 'node:test';
 import region from '../plugins/regions/chernihiv/index.js';
 import * as schedule from '../scripts/lib/schedule.js';
@@ -24,7 +25,7 @@ const shapes = [
 ].map(shape => shape.replaceAll(' ', ''));
 
 function sample({ date = '21.12.2026', label = '1.1', times = ['08:00-09:30', '23:30-00:00'],
-  erased = false, damaged = false, missing = false, uncertain = false } = {}) {
+  erased = false, damaged = false, missing = false, uncertain = false, notice = false } = {}) {
   const pixels = Buffer.alloc(471 * 800, 200);
   const dot = (x, y, color) => {
     for (let i = 0; i < 3; i++) pixels.fill(color, (y + i) * 471 + x, (y + i) * 471 + x + 3);
@@ -52,6 +53,15 @@ function sample({ date = '21.12.2026', label = '1.1', times = ['08:00-09:30', '2
     const y = [195, 343, 492, 640][Math.floor(i / 3)];
     line(x + 45, y + 9, 18, i ? Math.floor(i / 2 + 1) + '.' + (i % 2 + 1) : label);
     if (missing && i === 11) continue;
+    if (notice && i >= 8) {
+      for (const [top, left, size] of [[42, 23, 84], [65, 58, 14], [89, 12, 105]]) {
+        for (let j = 0; j < 15; j++) {
+          const start = (y + top + j) * 471 + x + left;
+          pixels.fill(0, start, start + size);
+        }
+      }
+      continue;
+    }
     const rows = i ? ['06:00-14:30'] : times;
     for (const [j, range] of rows.entries()) {
       const center = rows.length === 4 ? 42 + Math.floor(j * 23.5) : 73 + (j - (rows.length - 1) / 2) * 28;
@@ -75,6 +85,24 @@ function sample({ date = '21.12.2026', label = '1.1', times = ['08:00-09:30', '2
 
 const record = pixels => ({ pixels, published: now });
 const parse = options => region.parse(JSON.stringify({ [today]: record(sample(options)) }), schedule, now);
+
+test('region chernihiv requires a recognized notice on each text card and preserves the other intervals', t => {
+  const recognize = t.mock.method(childProcess, 'spawnSync', () => ({
+    status: 0, stdout: 'Відключень\nне\nпрогнозується\n',
+  }));
+  const { fact } = parse({ notice: true });
+  assert.equal(recognize.mock.callCount(), 4);
+  assert.equal(fact.data[fact.today]['GPV4.2'][7], 'no');
+  for (const group of ['5.1', '5.2', '6.1', '6.2']) {
+    assert.deepEqual(Object.values(fact.data[fact.today]['GPV' + group]), Array(24).fill('yes'));
+  }
+  for (const stdout of ['Відключень прогнозується', 'Відключень не прогнозується до 14:00', '']) {
+    recognize.mock.mockImplementation(() => ({ status: 0, stdout }));
+    assert.throws(() => parse({ notice: true }), /Unconfirmed/);
+  }
+  recognize.mock.mockImplementation(() => ({ status: null }));
+  assert.throws(() => parse({ notice: true }), /unavailable/);
+});
 
 test('region chernihiv distinguishes 08:00 and 09:30, checks all queues and handles midnight', () => {
   const { fact, preset, failedDays } = parse();

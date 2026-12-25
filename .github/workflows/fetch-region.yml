@@ -71,6 +71,14 @@ jobs:
         if: steps.source.outputs.configured == 'true'
         run: npm ci --ignore-scripts --no-audit --no-fund
 
+      - name: Prepare offline Ukrainian text recognition
+        if: steps.source.outputs.configured == 'true' && inputs.region == 'chernihiv'
+        run: |
+          if ! command -v tesseract || ! tesseract --list-langs | grep -qx ukr; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends tesseract-ocr tesseract-ocr-ukr
+          fi
+
       - name: Cache Playwright browsers
         id: playwright-cache
         if: steps.source.outputs.configured == 'true' && inputs.browser
