@@ -3,7 +3,9 @@ import { forDate } from './source.js';
 function publication(article) {
   const { date, title, updated, rows } = article;
   const stamp = updated.match(/^(\d{2})\.(\d{2})\.(\d{4}) ([01]\d|2[0-3]):([0-5]\d)$/);
-  if (!stamp || !forDate(title, date) || rows?.length !== 12) throw new Error('Incomplete announcement for ' + date);
+  if (!stamp || !forDate(title, date) || !Array.isArray(rows) || !rows.length || rows.length > 12) {
+    throw new Error('Incomplete announcement for ' + date);
+  }
   const [, day, month, year, hour, minute] = stamp;
   const published = [year, month, day].join('-');
   const age = Date.parse(date) - Date.parse(published);
@@ -19,19 +21,21 @@ function parseDay(articles, schedule) {
   const queues = {};
   for (const [index, post] of posts.entries()) {
     if (index && (!post.revision || posts[index - 1].key === post.key)) throw new Error('Ambiguous revision');
-    const seen = new Set();
+    const changes = new Map();
     for (const row of post.rows) {
-      const match = row.match(/^([1-6]\.[12])\s*:?\s*(.+)$/);
-      if (!match || seen.has(match[1])) throw new Error('Unknown or duplicate queue');
+      const match = row.match(/^([1-6]\.[12])(?:\s*:\s*|\s+)(.+)$/);
+      if (!match || changes.has(match[1])) throw new Error('Unknown or duplicate queue');
       const [, group, ranges] = match;
-      seen.add(group);
       const intervals = ranges.split(/\s*[,;]\s*/).map(range => {
         const parts = range.match(/^(\d{1,2}:[03]0)\s*[-–—]\s*(\d{1,2}:[03]0)$/);
         if (!parts) throw new Error('Invalid interval for ' + group);
         return parts.slice(1);
       });
-      const slots = schedule.outageSlots(intervals);
-      // Updates omit earlier outages. Keep the original plan for elapsed slots.
+      changes.set(group, schedule.outageSlots(intervals));
+    }
+    // An omitted group has no planned outages in the new edition's window.
+    for (const group of schedule.standardGroups) {
+      const slots = changes.get(group) ?? schedule.outageSlots([]);
       queues[group] = post.start ? queues[group].slice(0, post.start).concat(slots.slice(post.start)) : slots;
     }
   }
@@ -56,5 +60,7 @@ export default function parse(snapshot, schedule) {
       failedDays.push(tomorrow);
     }
   }
-  return schedule.fromHalfHours({ today, days, update: latest.updated, failedDays });
+  const result = schedule.fromHalfHours({ today, days, update: latest.updated, failedDays });
+  result.omittedGroups = 12 - current.latest.rows.length;
+  return result;
 }

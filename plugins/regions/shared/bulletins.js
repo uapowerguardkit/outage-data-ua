@@ -9,11 +9,9 @@ const queueOrInterval = /^(?:Черга )?\d+(?:\.\d+|:\d+\s*[-–—])/u;
 const leadingDate = /^\d{2}\.\d{2}\.\d{4}\b/;
 const clock = /\b(?:[01]?\d|2[0-3]):[0-5]\d\b/g;
 
-// Pick the latest edition before parsing its rows. A damaged correction must
-// never turn an older edition into a newly confirmed schedule.
-function latestEditions(html, schedule, dateOf, dates) {
+function collectEditions(html, schedule, { dateOf, completeShort }, dates) {
   const { DomUtils: dom, parseDocument, textFromHtml } = schedule;
-  const latest = new Map();
+  const editions = new Map();
   const posts = dom.findAll(node => node.attribs['data-post'], parseDocument(html).children);
   for (const post of posts) {
     const body = dom.findOne(node => node.attribs.class?.split(/\s+/).includes('js-message_text'), post.children);
@@ -22,7 +20,8 @@ function latestEditions(html, schedule, dateOf, dates) {
     // A numeric date can start a heading line. Once the queue list starts,
     // reject any unexpected numeric line, including a second schedule.
     const lines = text.split('\n');
-    const first = lines.findIndex(line => queueOrInterval.test(line) && !leadingDate.test(line));
+    const first = lines.findIndex(line => (queueOrInterval.test(line) && !leadingDate.test(line)) ||
+      (completeShort && /^Черга(?:\s|$)/iu.test(line)));
     const heading = first < 0 ? text : lines.slice(0, first).join('\n');
     if (!heading.includes('ГПВ')) continue;
     const published = Date.parse(dom.findOne(node => node.name === 'time', post.children)?.attribs.datetime);
@@ -31,21 +30,23 @@ function latestEditions(html, schedule, dateOf, dates) {
     // A timestamp before a word can look like a day followed by a month.
     const date = dateOf(heading.replace(clock, ''), possible);
     if (!dates.includes(date) || !possible.includes(date)) continue;
-    if (!latest.has(date) || published > latest.get(date).published) {
-      latest.set(date, { published, text, rows: first < 0 ? [] : lines.slice(first) });
-    } else if (published === latest.get(date).published && text !== latest.get(date).text) {
-      latest.get(date).conflict = true;
-    }
+    if (!editions.has(date)) editions.set(date, new Map());
+    const day = editions.get(date);
+    if (!day.has(published)) day.set(published, { published, text, rows: first < 0 ? [] : lines.slice(first) });
+    else if (day.get(published).text !== text) day.get(published).conflict = true;
   }
-  return latest;
+  return editions;
 }
 
-function readQueues(lines, schedule, { row, separator, parseTime }) {
+function readQueues(edition, schedule, { row, separator, parseTime, completeShort }) {
+  if (edition.conflict) throw new Error('Conflicting bulletin editions');
   const groups = {};
-  for (const line of lines) {
+  for (const line of edition.rows) {
     const match = row.exec(line);
     if (!match) {
-      if (/^(?:Черга )?\d+[.:]\d+/u.test(line)) throw new Error('Unexpected bulletin line');
+      if (/^(?:Черга )?\d+[.:]\d+/u.test(line) || (completeShort && /^Черга(?:\s|$)/iu.test(line))) {
+        throw new Error('Unexpected bulletin line');
+      }
       continue;
     }
     const [, group, value] = match;
@@ -57,27 +58,44 @@ function readQueues(lines, schedule, { row, separator, parseTime }) {
     });
     groups[group] = schedule.outageSlots(intervals);
   }
-  if (Object.keys(groups).length !== 12) throw new Error('Incomplete bulletin');
+  const count = Object.keys(groups).length;
+  if (!count || (!completeShort && count !== 12)) throw new Error('Incomplete bulletin');
   return groups;
 }
 
 export function bulletinParser(format) {
   return (html, schedule, now) => {
     const dates = kyivDates(now);
-    const editions = latestEditions(html, schedule, format.dateOf, dates);
+    const editions = collectEditions(html, schedule, format, dates);
     const days = {};
     const failedDays = [];
     let updated = 0;
-    for (const [date, edition] of editions) {
+    let omittedGroups = 0;
+    let mergedEditions = 0;
+    for (const [date, versions] of editions) {
+      const [edition, previous] = [...versions.values()].sort((a, b) => b.published - a.published);
       try {
-        if (edition.conflict) throw new Error('Conflicting bulletin editions');
-        days[date] = readQueues(edition.rows, schedule, format);
+        const groups = readQueues(edition, schedule, format);
+        const missing = 12 - Object.keys(groups).length;
+        if (missing) {
+          const sameDay = kyivDates(edition.published)[0] === date;
+          const prior = sameDay && previous && readQueues(previous, schedule, format);
+          const merged = format.completeShort(groups, prior, schedule, edition.published);
+          if (date === dates[0]) {
+            omittedGroups = missing;
+            if (merged) mergedEditions = 2;
+          }
+        }
+        days[date] = groups;
         updated = Math.max(updated, edition.published);
       } catch (error) {
         if (date === dates[0]) throw error;
         failedDays.push(date);
       }
     }
-    return schedule.fromHalfHours({ today: dates[0], days, update: timestamp(updated), failedDays });
+    const result = schedule.fromHalfHours({ today: dates[0], days, update: timestamp(updated), failedDays });
+    if (omittedGroups) result.omittedGroups = omittedGroups;
+    if (mergedEditions) result.mergedEditions = mergedEditions;
+    return result;
   };
 }

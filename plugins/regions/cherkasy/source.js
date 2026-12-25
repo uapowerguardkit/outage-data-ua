@@ -44,14 +44,14 @@ export async function fetchNews({ url, request }) {
       const body = field(article, 'post-article-body');
       if (!body || title !== item.title || updated !== item.updated) return item;
       const rows = dom.findAll(node => node.name === 'p', body.children)
-        .map(text).filter(line => /^\d+\.\d+(?!\d)/.test(line));
+        .map(text).filter(line => /^(?:підчерга|черга|\d+\s*[.,:–—-])/iu.test(line));
       return { ...item, rows };
     } catch {
       return item;
     }
   }));
   const today = articles.filter(item => item.date === dates[0]);
-  const ok = today.length > 0 && today.every(item => item.rows?.length === 12);
+  const ok = today.length > 0 && today.every(item => item.rows?.length > 0 && item.rows.length <= 12);
   return {
     html: JSON.stringify({ dates, articles }),
     ok,

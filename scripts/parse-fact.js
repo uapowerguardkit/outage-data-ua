@@ -189,9 +189,9 @@ export function parseFile({ region, input, output, pretty, strict = false }) {
     const html = fs.readFileSync(input, 'utf8');
     const started = performance.now();
     let stage = 'PARSE';
-    let result;
+    let result, parsed;
     try {
-      const parsed = plugin.parse(html, schedule);
+      parsed = plugin.parse(html, schedule);
       stage = 'VALIDATE';
       validateSchedule(parsed);
       result = buildOutput(region, plugin.affiliation, existing, parsed);
@@ -207,6 +207,11 @@ export function parseFile({ region, input, output, pretty, strict = false }) {
       return fail(422, 'Invalid regional schedule', plugin.skipInitialError);
     }
     const bytes = save(result);
+    if (strict && process.env.GITHUB_OUTPUT && Number.isInteger(parsed.omittedGroups) &&
+        parsed.omittedGroups > 0 && parsed.omittedGroups < 12) {
+      const mode = parsed.mergedEditions === 2 ? 'merged' : 'short';
+      fs.appendFileSync(process.env.GITHUB_OUTPUT, `coverage=${mode}:${parsed.omittedGroups}\n`);
+    }
     logFactSummary(region, result.fact);
     console.log(`[OK] Parsed ${region} → ${output} (bytes=${bytes})`);
     return true;

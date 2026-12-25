@@ -136,6 +136,14 @@ export async function writeStatus({ parsed, skipped, now = Date.now(), runId = p
       if (parsed[id] && !skipped.includes(id) && data?.fact && !days.has(today)) {
         result += ' · розкладу на сьогодні немає';
       }
+      if (parsed[id] && !skipped.includes(id) && (id === 'cherkasy' || id === 'kirovohrad')) {
+        const coverage = /^(short|merged):([1-9]|1[01])$/.exec((await readOptional(`regional-status/${id}.txt`)).trim());
+        if (coverage) {
+          const omitted = Number(coverage[2]);
+          result += ` · підчерг у публікації: ${12 - omitted}/12, доповнено за правилом \`yes\`: ${omitted}`;
+          if (coverage[1] === 'merged') result += ' · об’єднано 2 редакції';
+        }
+      }
     }
     const count = await availableImages(id);
     const delta = changed.get(id) ?? 0;

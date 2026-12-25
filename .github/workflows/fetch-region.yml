@@ -140,8 +140,15 @@ jobs:
           echo "::warning::No verified schedule for $REGION. Keeping the published snapshot."
           printf '%s\n' "$CATEGORY" > "$RUNNER_TEMP/$REGION.txt"
 
-      - name: Share only the failure category
-        if: "!cancelled() && steps.normalize.outcome != 'success'"
+      - name: Record abbreviated schedule coverage
+        if: steps.normalize.outcome == 'success' && steps.normalize.outputs.coverage != ''
+        env:
+          REGION: ${{ inputs.region }}
+          COVERAGE: ${{ steps.normalize.outputs.coverage }}
+        run: printf '%s\n' "$COVERAGE" > "$RUNNER_TEMP/$REGION.txt"
+
+      - name: Share the failure category or schedule coverage
+        if: "!cancelled() && (steps.normalize.outcome != 'success' || steps.normalize.outputs.coverage != '')"
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: status-${{ inputs.region }}
