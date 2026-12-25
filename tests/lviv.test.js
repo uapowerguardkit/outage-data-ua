@@ -53,6 +53,11 @@ test('region lviv keeps elapsed half hours when an update removes remaining outa
   assert.equal(atBoundary.fact.data[today]['GPV1.1'][10], 'yes');
 });
 
+test('region lviv matches the visible effective date even when HTML splits its digits', () => {
+  const archived = first.replace('29.03.2026', '29.<b>03</b>.2026');
+  assert.deepEqual(parse(later, '', [archived]), parse(later, '', [first]));
+});
+
 test('region lviv distinguishes an explicit all-day on state, missing data and a broken tomorrow', () => {
   const day = parse(later);
   assert.deepEqual(Object.keys(day.fact.data), [today]);

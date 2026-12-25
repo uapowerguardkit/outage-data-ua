@@ -159,17 +159,32 @@ test('invalid plugin output never replaces a published schedule', async t => {
   }
 });
 
-async function strictParser(t) {
+async function strictParser(t, region = 'kyiv') {
   const dir = await mkdtemp(path.join(tmpdir(), 'outage-strict-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const input = path.join(dir, 'snapshot.html');
-  const output = path.join(dir, 'kyiv.json');
-  const args = [path.join(root, 'scripts/parse-fact.js'), '--strict', '--region', 'kyiv', '--in', input, '--out', output];
+  const output = path.join(dir, region + '.json');
+  const args = [path.join(root, 'scripts/parse-fact.js'), '--strict', '--region', region, '--in', input, '--out', output];
   const parse = (terms = '') => spawnSync(process.execPath, args, {
     encoding: 'utf8', env: { RESTRICTED_SOURCE_TERMS: terms },
   });
   return { input, output, parse };
 }
+
+test('strict parsing identifies missing dates and unconfirmed supply without printing input', async t => {
+  for (const [region, body, code] of [
+    ['rivne', '<p>private marker</p>', 'MISSING_CURRENT_DAY'],
+    ['chernivtsi', JSON.stringify({ page: '<div id="gsv_24h"></div>', bulletin: 'private marker' }), 'UNCONFIRMED_SUPPLY'],
+  ]) {
+    const { input, output, parse } = await strictParser(t, region);
+    await writeFile(input, body);
+    const result = parse();
+    assert.equal(result.status, 1);
+    assert.ok(result.stderr.includes(`${region} | PARSE | ${code} |`));
+    assert.doesNotMatch(result.stderr, /private marker|Missing schedule for|Unconfirmed full-day supply/);
+    await assert.rejects(readFile(output), { code: 'ENOENT' });
+  }
+});
 
 test('strict parsing prevents a failed or missing schedule from becoming a CI artifact', async t => {
   const { input, output, parse } = await strictParser(t);

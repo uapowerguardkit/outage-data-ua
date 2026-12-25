@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { request as playwright } from 'playwright';
+import { PNG } from 'pngjs';
 import { proxyPolicy } from '../scripts/lib/region-config.js';
 import { createRegionalHttp } from '../scripts/lib/regional-http.js';
 
@@ -296,6 +297,22 @@ test('a missing fallback secret is only required when recovery is attempted', as
   status = 504;
   await assert.rejects(http.request(source, fallback), /unavailable/);
   assert.match(warn.mock.calls.at(-1).arguments[0], /proxy \| fallback \| PROXY_UNAVAILABLE/);
+});
+
+test('unsupported PNG headers and chunks have distinct diagnostics without retrying', async t => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const image = PNG.sync.write(new PNG({ width: 1, height: 1 }));
+  const direct = t.mock.method(globalThis, 'fetch', async () => new Response(image));
+  const http = regionalFallback({ region: 'sumy', canFallback: proxyPolicy('sumy').canFallback });
+  t.after(() => http.close());
+  const download = width => http.request('/private.png', { ...fallback, encoding: 'base64', png: { width, height: 1 } });
+  await assert.rejects(download(2), /image request failed/);
+  image.write('tEXt', 37);
+  await assert.rejects(download(1), /image request failed/);
+  assert.equal(direct.mock.callCount(), 2);
+  assert.match(warn.mock.calls[0].arguments[0], /INVALID_PNG_HEADER/);
+  assert.match(warn.mock.calls[1].arguments[0], /INVALID_PNG_CHUNKS/);
+  assert.doesNotMatch(JSON.stringify(warn.mock.calls), /private|tEXt/);
 });
 
 test('short PNGs retry directly with safe byte counts and cannot consume a proxy grant', async t => {

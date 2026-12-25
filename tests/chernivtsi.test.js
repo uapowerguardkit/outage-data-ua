@@ -74,6 +74,19 @@ test('region chernivtsi distinguishes hidden, damaged and unpublished next-day t
   assert.deepEqual(parse({ page: table(first) }).failedDays, []);
 });
 
+test('region chernivtsi reads the next tab independently of a confirmed hidden day', () => {
+  const page = hidden + link;
+  const result = parse({ page, bulletin: confirmed, next: table(next) });
+  assert.equal(result.fact.data[today].GPV12[1], 'yes');
+  assert.equal(result.fact.data[tomorrow].GPV12[1], 'no');
+  for (const invalid of [null, table(first), hidden + table(next)]) {
+    const result = parse({ page, bulletin: confirmed, next: invalid });
+    assert.deepEqual(result.failedDays, [String(tomorrow)]);
+    assert.equal(result.fact.data[tomorrow], undefined);
+  }
+  assert.throws(() => parse({ page, bulletin: '', next: table(next) }), /Unconfirmed/);
+});
+
 test('region chernivtsi requires dated confirmation before interpreting a hidden current day', async () => {
   const feed = post('08:00', 'Оновлення на ' + first) + confirmed + post('11:00', 'План на ' + next);
   const { fact, calls } = await snapshot(rollover + table(next), feed);

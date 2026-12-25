@@ -77,6 +77,7 @@ test('one commit publishes five regions, keeps the sixth after PNG damage and sk
   await truncate(path.join(work, 'rendered-artifacts', damaged, 'gpv-all-tomorrow.png'), 32);
   run(work, process.execPath, [planner, '--apply'], {
     CANDIDATE_DATA_DIR: 'candidate-data', UPDATE_REGIONS: JSON.stringify(regions), FORCE_RENDER: 'true',
+    UNCHANGED_REGIONS: '0',
   });
   run(work, 'bash', [publish], { GITHUB_RUN_ID: '101' });
   const head = git(origin, 'rev-parse', 'main');
@@ -117,8 +118,10 @@ test('one commit publishes five regions, keeps the sixth after PNG damage and sk
   const output = path.join(dir, 'workflow-output');
   run(stage, process.execPath, [planner], {
     CANDIDATE_DATA_DIR: candidates, GITHUB_OUTPUT: output, FORCE_RENDER: 'false',
+    FETCH_MATRIX: JSON.stringify(regions.map(region => ({ region }))),
   });
   const plan = await readFile(output, 'utf8');
+  assert.match(plan, /^unchanged=6$/m);
   assert.match(plan, /^regions=\[\]$/m);
   const updates = plan.match(/^updates=(.*)$/m)?.[1];
   assert.equal(updates, '[]');

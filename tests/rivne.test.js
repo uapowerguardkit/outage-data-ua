@@ -64,6 +64,9 @@ test('region rivne rejects missing, duplicate or invalid queue columns and incom
   const duplicate = page(data).replace(/<thead>.*?<\/thead>/, '$&$&');
   assert.throws(() => parse(duplicate), /Ambiguous/);
   assert.throws(() => parse(page(row(today, values.slice(1)))), /Incomplete/);
+  assert.throws(() => parse(page(data.replace('<td>00:30', '<td colspan="2">00:30'))));
+  assert.throws(() => parse(page(data).replace('<th>6.2', '<th colspan="2">6.2')));
+  assert.throws(() => parse(page(data.replace('<td>00:30', '<td rowspan="2">00:30') + row(tomorrow, values))));
   for (const invalid of ['', '—', '12:15-13:00', '09:30-07:00', '00:00-00:30 невідомо']) {
     assert.throws(() => parse(page(row(today, [invalid, ...values.slice(1)]))));
   }

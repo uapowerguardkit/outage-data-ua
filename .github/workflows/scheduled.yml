@@ -129,6 +129,7 @@ jobs:
     outputs:
       regions: ${{ steps.plan-render.outputs.regions }}
       updates: ${{ steps.plan-render.outputs.updates }}
+      unchanged: ${{ steps.plan-render.outputs.unchanged }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -158,6 +159,7 @@ jobs:
         id: plan-render
         env:
           CANDIDATE_DATA_DIR: candidate-data
+          FETCH_MATRIX: ${{ needs.discover.outputs.matrix }}
           FORCE_RENDER: ${{ inputs.force_render }}
         run: node scripts/plan-render.js
 
@@ -228,31 +230,37 @@ jobs:
           name: json-data
           path: candidate-data/
 
-      - name: Render images and prepare the compressor
+      - name: Ensure pngquant is installed
         shell: bash
         run: |
           set -euo pipefail
-          # Install from the signed runner distribution while the browser renders.
-          (
-            if ! command -v pngquant >/dev/null; then
-              sudo apt-get install -y --no-install-recommends pngquant || {
-                sudo apt-get update -qq
-                sudo apt-get install -y --no-install-recommends pngquant
-              }
-            fi
-            pngquant --version
-          ) &
-          install_pid=$!
-          node scripts/batch-render.js --region "$REGION" --output-dir "$RENDER_OUTPUT"
-          wait "$install_pid"
+          if ! command -v pngquant >/dev/null; then
+            sudo apt-get install -y --no-install-recommends pngquant || {
+              sudo apt-get update -qq
+              sudo apt-get install -y --no-install-recommends pngquant
+            }
+          fi
+          pngquant --version
+
+      - name: Render regional images
+        id: render
+        continue-on-error: ${{ inputs.region == '' }}
+        run: node scripts/batch-render.js --region "$REGION" --output-dir "$RENDER_OUTPUT"
 
       - name: Compress images with pngquant
+        id: compress
+        if: steps.render.outcome == 'success'
+        continue-on-error: ${{ inputs.region == '' }}
         run: bash scripts/compress-images.sh "$RENDER_OUTPUT/$REGION"
 
       - name: Verify all expected PNGs and stamp render state
+        id: stamp
+        if: steps.compress.outcome == 'success'
+        continue-on-error: ${{ inputs.region == '' }}
         run: node scripts/plan-render.js --stamp
 
       - name: Upload images as artifact
+        if: steps.stamp.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: images-${{ matrix.region }}
@@ -276,6 +284,7 @@ jobs:
     env:
       CANDIDATE_DATA_DIR: candidate-data
       UPDATE_REGIONS: ${{ needs.fetch-and-parse.outputs.updates }}
+      UNCHANGED_REGIONS: ${{ needs.fetch-and-parse.outputs.unchanged }}
       FORCE_RENDER: ${{ inputs.force_render }}
     steps:
       - name: Checkout repository
@@ -303,7 +312,6 @@ jobs:
 
       - name: Download completed region artifacts
         if: needs.render-images.result != 'skipped'
-        continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: images-*

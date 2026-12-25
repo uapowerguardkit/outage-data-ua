@@ -57,4 +57,5 @@ test('region khmelnytskyi rejects incomplete, stale, duplicate or ambiguous sche
     assert.throws(() => parse(notice('01.02.2026', [first, ...rows.slice(1)])));
   }
   assert.throws(() => parse(notice('01.02.2026', rows.slice(1)) + notice('02.02.2026', rows.slice(0, 1))));
+  assert.throws(() => parse(notice('01.02.2026', rows.slice(0, 6)) + notice('', rows.slice(6))));
 });

@@ -3,8 +3,10 @@ import { pageRegion } from '../shared/page.js';
 
 function dateOf(heading) {
   // The timestamp after the target date describes this revision.
-  const match = /(\d{2})\.(\d{2})\.(\d{4})/.exec(heading);
-  if (match) return [match[3], match[2], match[1]].join('-');
+  const match = /(\d{2,})\.(\d{2})\.(\d{4,})/.exec(heading);
+  if (!match) return;
+  if (match[1].length !== 2 || match[3].length !== 4) throw new Error('Invalid bulletin date');
+  return [match[3], match[2], match[1]].join('-');
 }
 
 export default pageRegion({

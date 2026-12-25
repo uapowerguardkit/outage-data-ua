@@ -2,7 +2,9 @@ import { kyivDates } from '../../../scripts/lib/kyiv-time.js';
 
 // A separate publication timestamp must not reassign rows to a different day.
 function noticeDate(line) {
-  if (!/^Розклад на \d/iu.test(line) && !/\d{4} р\. на Хмельниччині .*ГПВ/iu.test(line)) return;
+  if (/^Розклад на(?: |$)/iu.test(line)) {
+    if (!/^Розклад на \d/iu.test(line)) throw new Error('Missing schedule date');
+  } else if (!/\d{4} р\. на Хмельниччині .*ГПВ/iu.test(line)) return;
   const dates = [...line.matchAll(/\b(\d{2})\.(\d{2})\.(\d{4})\b/g)];
   if (dates.length !== 1) throw new Error('Ambiguous schedule date');
   const [, day, month, year] = dates[0];

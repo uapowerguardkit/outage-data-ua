@@ -46,12 +46,11 @@ function edition(text, date, schedule) {
 function currentDay(html, items, today, schedule) {
   const current = scheduleText(html, schedule);
   const latest = edition(current, today, schedule);
-  const label = today.split('-').reverse().join('.');
   const heading = current.split('\n')[0];
   const versions = new Map([[latest.key, latest]]);
   for (const tab of items) {
     for (const entry of tab.children ?? []) {
-      if (!entry.rawHtml?.includes(label)) continue;
+      if (!entry.rawHtml) continue;
       const text = scheduleText(entry.rawHtml, schedule);
       if (text.split('\n', 1)[0] !== heading) continue;
       const revision = edition(text, today, schedule);

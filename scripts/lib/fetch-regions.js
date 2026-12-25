@@ -3,7 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import * as regions from './regions.js';
 import { proxyPolicy, secretKeys } from './region-config.js';
-import { failureCode, logDiagnostic } from './regional-diagnostics.js';
+import { failureCode, logDiagnostic, scheduleCode } from './regional-diagnostics.js';
 import { createRegionalHttp, ImageDownloadError } from './regional-http.js';
 
 async function launchBrowser() {
@@ -22,7 +22,8 @@ async function fetchSnapshot(plugin, options, attempts, backoffMs) {
       if (typeof result.html !== 'string') throw new TypeError('Invalid snapshot');
       html = result.html;
       if (result.ok && html) return { ok: true, html };
-      logDiagnostic({ ...record, code: 'INVALID_RESPONSE', bytes: Buffer.byteLength(html) });
+      const code = scheduleCode(result.reason, 'INVALID_RESPONSE');
+      logDiagnostic({ ...record, code, bytes: Buffer.byteLength(html) });
     } catch (error) {
       // Browser exceptions can include the full source URL.
       const code = error instanceof ImageDownloadError ? 'IMAGE_FAILED' : failureCode(error, 'SNAPSHOT_FAILED');

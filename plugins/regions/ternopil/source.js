@@ -1,5 +1,12 @@
 import { mainGroups } from './parse.js';
 
+class LookupError extends Error {
+  constructor(code) {
+    super('Public schedule unavailable');
+    this.code = code;
+  }
+}
+
 // The fragment is local configuration. Only the public form sees the selected
 // towns and, where necessary, streets. Never select an individual building.
 function configuration(url) {
@@ -46,12 +53,14 @@ async function search(page, { groups, town, street }, previous) {
   let names;
   if (!street || !previous?.street || previous.town !== town) names = await select(page, 0, town);
   if (street) names = await select(page, 1, street);
-  if (!matches(groups, names)) throw new Error('Unexpected public group assignment');
+  if (!names.length) throw new LookupError('LOOKUP_EMPTY');
+  if (!matches(groups, names)) throw new LookupError('LOOKUP_GROUP_MISMATCH');
 
   const feed = await readResponse(page, url => url.searchParams.has('group[]'),
     page.getByRole('button', { name: 'Знайти', exact: true }));
   const rows = feed['hydra:member'];
-  if (!Array.isArray(rows) || !rows.length || rows.length > 2 || feed['hydra:totalItems'] !== rows.length ||
+  if (Array.isArray(rows) && !rows.length) throw new LookupError('LOOKUP_EMPTY');
+  if (!Array.isArray(rows) || rows.length > 2 || feed['hydra:totalItems'] !== rows.length ||
       new Set(rows.map(row => row.dateGraph)).size !== rows.length) {
     throw new Error('Incomplete public schedule');
   }
@@ -75,20 +84,27 @@ async function collect(page, { address, points }) {
   return { ok: true, html: JSON.stringify(rows) };
 }
 
-export async function fetchSchedule({ url, context }) {
-  const config = configuration(url);
+async function lookup(context, config) {
   const page = await context.newPage();
   let timer;
   try {
     const deadline = new Promise((_, reject) => {
-      timer = setTimeout(() => reject(new Error('Schedule lookup expired')), 25_000);
+      timer = setTimeout(() => reject(new LookupError('TIMEOUT')), 25_000);
     });
     return await Promise.race([collect(page, config), deadline]);
-  } catch {
-    // Browser exceptions can contain selected labels, group IDs or the full URL.
-    throw new Error('Public schedule unavailable');
   } finally {
     clearTimeout(timer);
     await page.close();
+  }
+}
+
+export async function fetchSchedule({ url, context }) {
+  const config = configuration(url);
+  try {
+    return await lookup(context, config);
+  } catch (error) {
+    // Browser exceptions can contain selected labels, group IDs or the full URL.
+    if (error instanceof LookupError) throw error;
+    throw new LookupError(error?.name === 'TimeoutError' ? 'TIMEOUT' : 'LOOKUP_FAILED');
   }
 }

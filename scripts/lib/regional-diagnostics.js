@@ -26,10 +26,67 @@ const transient = new Set([
 ]);
 const pngCodes = new Set(['INVALID_PNG_SIZE', 'INVALID_PNG_SIGNATURE', 'INCOMPLETE_PNG', 'INVALID_PNG_FORMAT']);
 
+// Match only known validation failures. Never interpolate the matched text.
+const scheduleCodes = new Map([
+  ['Missing queue schedule', 'MISSING_QUEUE_SCHEDULE'],
+  ['Invalid queue response', 'INVALID_QUEUE_RESPONSE'],
+  ['Missing or duplicate image entry', 'INVALID_IMAGE_ENTRY'],
+  ['Unexpected image path', 'INVALID_IMAGE_PATH'],
+  ['Missing image revision date', 'MISSING_IMAGE_DATE'],
+  ['Incomplete daily schedule', 'INCOMPLETE_DAY'],
+  ['Missing schedule date', 'MISSING_DATE'],
+  ['Invalid bulletin date', 'INVALID_DATE'],
+  ['Ambiguous merged schedule cells', 'MERGED_CELLS'],
+  ['Expected one complete dated schedule', 'INCOMPLETE_DAY'],
+  ['Expected a complete schedule for the requested date', 'INCOMPLETE_DAY'],
+  ['Missing schedule notice', 'MISSING_NOTICE'],
+  ['Missing or duplicate current schedule', 'INVALID_CURRENT_DAY'],
+  ['Missing or unknown queue status', 'INVALID_QUEUE_STATUS'],
+  ['Unconfirmed full-day supply', 'UNCONFIRMED_SUPPLY'],
+  ['Unexpected day or queue count', 'INVALID_DAY_TABLE'],
+  ['Expected twelve distinct queue columns', 'INVALID_QUEUE_COLUMNS'],
+  ['Incomplete schedule row', 'INCOMPLETE_ROW'],
+  ['Invalid interval', 'INVALID_INTERVAL'],
+  ['Invalid outage time', 'INVALID_INTERVAL'],
+  ['Invalid outage range', 'INVALID_INTERVAL'],
+  ['Invalid outage interval', 'INVALID_INTERVAL'],
+  ['Invalid bulletin interval', 'INVALID_INTERVAL'],
+  ['Unexpected bulletin line', 'INVALID_BULLETIN_ROW'],
+  ['Incomplete bulletin', 'INCOMPLETE_BULLETIN'],
+  ['Conflicting bulletin editions', 'CONFLICTING_EDITIONS'],
+  ['Schedule date mismatch', 'IMAGE_DATE_MISMATCH'],
+  ['Invalid schedule digit size', 'INVALID_DIGIT_SIZE'],
+  ['Ambiguous schedule digit', 'AMBIGUOUS_DIGIT'],
+  ['Ambiguous lower loop', 'AMBIGUOUS_DIGIT'],
+  ['Incomplete schedule line', 'INCOMPLETE_IMAGE_LINE'],
+  ['Missing queue intervals', 'MISSING_INTERVALS'],
+  ['Misaligned queue interval', 'MISALIGNED_INTERVAL'],
+]);
+const lookupCodes = new Set(['LOOKUP_EMPTY', 'LOOKUP_GROUP_MISMATCH', 'TIMEOUT']);
+
+export function scheduleCode(message, fallback) {
+  if (typeof message === 'string' && /^Missing schedule for \d{4}-\d{2}-\d{2}$/.test(message)) {
+    return 'MISSING_CURRENT_DAY';
+  }
+  return scheduleCodes.get(message) ?? fallback;
+}
+
 export function failureCode(error, fallback) {
-  if (error instanceof PngError && pngCodes.has(error.code)) return error.code;
+  if (error instanceof PngError && pngCodes.has(error.code)) {
+    if (error.code === 'INVALID_PNG_FORMAT') {
+      if (error.message === 'Invalid schedule image chunks') return 'INVALID_PNG_CHUNKS';
+      if (error.message === 'Unsupported schedule image') return 'INVALID_PNG_HEADER';
+    }
+    return error.code;
+  }
   if (error?.name === 'AbortError' || error?.name === 'TimeoutError') return 'TIMEOUT';
-  return networkCodes.get(error?.cause?.code ?? error?.code) ?? fallback;
+  const network = networkCodes.get(error?.cause?.code ?? error?.code);
+  if (network) return network;
+  if (fallback === 'REQUEST_FAILED') return fallback;
+  if (error?.message === 'Public schedule unavailable') {
+    return lookupCodes.has(error.code) ? error.code : 'LOOKUP_FAILED';
+  }
+  return scheduleCode(error?.message, fallback);
 }
 
 export function isTimeout(code) {
