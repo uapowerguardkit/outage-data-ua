@@ -77,21 +77,23 @@ export default function parse(html, schedule, now = Date.now()) {
   const byId = id => dom.getElementById(id, doc.children);
   const days = {};
   const failedDays = [];
-  if (byId('gsv_24h') || byId('gsv_24h_v2')) {
+  const inlineTomorrow = byId('gsv_24h_v2');
+  if (byId('gsv_24h') || inlineTomorrow) {
     days[today] = confirmUnrestricted(bulletin, today, now, schedule);
-    if (byId('gsv_24h_v2')) days[tomorrow] = readTable(doc, tomorrow, dom);
   } else {
     days[today] = readTable(doc, today, dom);
-    if (next !== undefined) {
-      try {
-        const other = parseDocument(next);
-        if (dom.getElementById('gsv_24h', other.children) || dom.getElementById('gsv_24h_v2', other.children)) {
-          throw new Error('Hidden next-day table');
-        }
-        days[tomorrow] = readTable(other, tomorrow, dom);
-      } catch {
-        failedDays.push(tomorrow);
+  }
+  if (inlineTomorrow) {
+    days[tomorrow] = readTable(doc, tomorrow, dom);
+  } else if (next !== undefined) {
+    try {
+      const other = parseDocument(next);
+      if (dom.getElementById('gsv_24h', other.children) || dom.getElementById('gsv_24h_v2', other.children)) {
+        throw new Error('Hidden next-day table');
       }
+      days[tomorrow] = readTable(other, tomorrow, dom);
+    } catch {
+      failedDays.push(tomorrow);
     }
   }
   return schedule.fromHalfHours({ today, days, failedDays });

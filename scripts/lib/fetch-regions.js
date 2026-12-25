@@ -1,9 +1,9 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import * as regions from './regions.js';
 import { proxyPolicy, secretKeys } from './region-config.js';
-import { failureCode, logDiagnostic } from './regional-diagnostics.js';
+import { failureCode, logDiagnostic, scheduleCode } from './regional-diagnostics.js';
 import { createRegionalHttp, ImageDownloadError } from './regional-http.js';
 
 async function launchBrowser() {
@@ -13,6 +13,7 @@ async function launchBrowser() {
 
 async function fetchSnapshot(plugin, options, attempts, backoffMs) {
   let html = '';
+  let failure;
   for (let attempt = 1; attempt <= attempts; attempt++) {
     const record = {
       region: plugin.id, stage: 'SNAPSHOT', started: performance.now(), attempt: attempt + '/' + attempts,
@@ -22,17 +23,20 @@ async function fetchSnapshot(plugin, options, attempts, backoffMs) {
       if (typeof result.html !== 'string') throw new TypeError('Invalid snapshot');
       html = result.html;
       if (result.ok && html) return { ok: true, html };
-      logDiagnostic({ ...record, code: 'INVALID_RESPONSE', bytes: Buffer.byteLength(html) });
+      const code = scheduleCode(result.reason, 'INVALID_RESPONSE');
+      failure = 'response';
+      logDiagnostic({ ...record, code, bytes: Buffer.byteLength(html) });
     } catch (error) {
       // Browser exceptions can include the full source URL.
       const code = error instanceof ImageDownloadError ? 'IMAGE_FAILED' : failureCode(error, 'SNAPSHOT_FAILED');
+      failure = error instanceof ImageDownloadError ? 'image' : 'fetch';
       logDiagnostic({ ...record, code });
       if (error instanceof ImageDownloadError) break;
     }
     if (attempt < attempts) await sleep(backoffMs * attempt + Math.floor(Math.random() * 400));
   }
   // Keep the last response for diagnosis and let the parser record the failure.
-  return { ok: false, html: html || '<!-- empty -->' };
+  return { ok: false, html: html || '<!-- empty -->', failure };
 }
 
 export async function fetchRegions({
@@ -84,8 +88,11 @@ export async function fetchRegions({
       const batch = !onlyRegion || env.FETCH_BATCH === '1';
       const once = Boolean(proxyPages || canFallback) || (batch && plugin.singleAttemptInBatch);
       const attempts = once ? 1 : Math.min(retries, plugin.maxFetchAttempts ?? retries);
-      const { ok, html } = await fetchSnapshot(plugin, options, attempts, backoffMs);
-      if (!ok && env.FETCH_STRICT === '1') throw new Error('No valid snapshot for ' + region);
+      const { ok, html, failure } = await fetchSnapshot(plugin, options, attempts, backoffMs);
+      if (!ok && env.FETCH_STRICT === '1') {
+        if (env.GITHUB_OUTPUT && onlyRegion) await appendFile(env.GITHUB_OUTPUT, `failure=${failure}\n`);
+        throw new Error('No valid snapshot for ' + region);
+      }
       const file = path.join(outputDir, region + '.html');
       await writeFile(file, html);
       console.log(`[INFO] Saved ${file} (${Buffer.byteLength(html)} bytes)`);

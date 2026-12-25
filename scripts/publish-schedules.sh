@@ -7,6 +7,9 @@ if ! git diff --cached --quiet; then
 fi
 
 git add -- data/ images/
+if [[ -f STATUS.md ]]; then
+  git add -- STATUS.md
+fi
 if git diff --cached --quiet; then
   echo 'No schedule files changed.'
   exit 0

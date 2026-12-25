@@ -121,15 +121,37 @@ test('region ternopil validates selections before navigation and fails closed on
   for (const value of [address, url + '&1.1=A', url + '&x=A', url + '%7CZ']) {
     await assert.rejects(region.fetch({ url: value }), /selection/);
   }
-  for (const change of [
-    replies => { replies[0][1].buildingGroups[0].chergGpv = '1.1#A'; },
-    replies => { replies[1][1] = { 'hydra:member': [], 'hydra:totalItems': 0 }; },
-    replies => { replies[1][1]['hydra:totalItems'] = 2; },
+  for (const [code, change] of [
+    ['LOOKUP_EMPTY', replies => { replies[0][1].buildingGroups = []; }],
+    ['LOOKUP_GROUP_MISMATCH', replies => { replies[0][1].buildingGroups[0].chergGpv = '1.1#A'; }],
+    ['LOOKUP_EMPTY', replies => { replies[1][1] = { 'hydra:member': [], 'hydra:totalItems': 0 }; }],
+    ['LOOKUP_FAILED', replies => { replies[1][1]['hydra:totalItems'] = 2; }],
   ]) {
     const { context, responses, calls } = browser();
     change(responses);
-    await assert.rejects(region.fetch({ context, url }), /^Error: Public schedule unavailable$/);
+    await assert.rejects(region.fetch({ context, url }), { message: 'Public schedule unavailable', code });
     assert.equal(calls.at(-1), 'closed');
+  }
+});
+
+test('region ternopil sanitizes browser failures without forwarding arbitrary codes', async () => {
+  for (const [method, name, code] of [
+    ['goto', 'TimeoutError', 'TIMEOUT'],
+    ['goto', 'Error', 'LOOKUP_FAILED'],
+    ['newPage', 'Error', 'LOOKUP_FAILED'],
+    ['close', 'Error', 'LOOKUP_FAILED'],
+  ]) {
+    const { context, page, calls } = browser();
+    const target = method === 'newPage' ? context : page;
+    target[method] = () => { throw Object.assign(new Error(url), { name, code: 'LOOKUP_EMPTY' }); };
+    await assert.rejects(region.fetch({ context, url }), error => {
+      assert.equal(error.message, 'Public schedule unavailable');
+      assert.equal(error.code, code);
+      assert.equal(error.cause, undefined);
+      assert.ok(!error.stack.includes(url));
+      return true;
+    });
+    if (method === 'goto') assert.deepEqual(calls, ['closed']);
   }
 });
 
@@ -140,6 +162,6 @@ test('region ternopil bounds the whole browser session and closes a stuck page',
     t.mock.timers.tick(25_000);
     return new Promise(() => {});
   };
-  await assert.rejects(region.fetch({ context, url }), /unavailable/);
+  await assert.rejects(region.fetch({ context, url }), { message: 'Public schedule unavailable', code: 'TIMEOUT' });
   assert.deepEqual(calls, ['closed']);
 });

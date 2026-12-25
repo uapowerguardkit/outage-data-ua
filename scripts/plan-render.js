@@ -4,21 +4,30 @@ import { plannedRegions, snapshotRegions } from './lib/region-config.js';
 import { matchesState, stampRender } from './lib/render-state.js';
 import { outputFiles, regionUpdate } from './lib/render-update.js';
 import { scheduleDiffPath } from './lib/schedule-diff.js';
+import { writeStatus } from './lib/status.js';
 
 const {
   REGION, GITHUB_OUTPUT, RENDER_OUTPUT = 'rendered', PUBLISHED_DATA_DIR,
-  CANDIDATE_DATA_DIR, FORCE_RENDER, UPDATE_REGIONS,
+  CANDIDATE_DATA_DIR, FORCE_RENDER, UPDATE_REGIONS, FETCH_MATRIX, PARSE_RESULTS, GITHUB_STEP_SUMMARY,
 } = process.env;
 const force = FORCE_RENDER === 'true';
 const staged = {
   dataDir: CANDIDATE_DATA_DIR, previousDir: 'data', force,
 };
 
+async function reportSkipped(stage, skipped) {
+  if (!skipped.length) return;
+  const message = `${stage}: keeping published files for ${skipped.join(', ')}`;
+  console.warn(`::warning::${message}`);
+  if (GITHUB_STEP_SUMMARY) await appendFile(GITHUB_STEP_SUMMARY, `${message}\n`);
+}
+
 async function plan() {
   const regions = CANDIDATE_DATA_DIR ? await snapshotRegions(CANDIDATE_DATA_DIR, '.json')
     : REGION ? [REGION] : plannedRegions(process.env);
   const renders = [];
   const updates = [];
+  const parsed = new Map();
   for (const region of regions) {
     const input = await regionUpdate(region, {
       dataDir: CANDIDATE_DATA_DIR || 'data',
@@ -28,9 +37,16 @@ async function plan() {
       console.warn(`[WARN] No valid snapshot for ${region}. Keeping the published region.`);
       continue;
     }
+    parsed.set(region, input.parsedAt);
     if (input.jobs.length) renders.push(region);
     if (input.update) updates.push(region);
     console.log(`[INFO] ${region}: ${outputFiles(input.jobs).length}/${input.files.length} PNGs to render`);
+  }
+  if (FETCH_MATRIX) {
+    const expected = JSON.parse(FETCH_MATRIX).map(entry => entry.region);
+    await reportSkipped('Fetch and parse', expected.filter(region => !parsed.has(region)));
+    const results = Object.fromEntries(expected.map(region => [region, parsed.get(region) ?? null]));
+    if (GITHUB_OUTPUT) await appendFile(GITHUB_OUTPUT, `parsed=${JSON.stringify(results)}\n`);
   }
   if (GITHUB_OUTPUT) {
     await appendFile(GITHUB_OUTPUT, `regions=${JSON.stringify(renders)}\n`);
@@ -81,6 +97,7 @@ async function apply(region) {
     await rm(target, { force: true });
   }
   console.log(`[INFO] Verified complete snapshot for ${region}`);
+  return true;
 }
 
 const action = process.argv[2];
@@ -95,7 +112,18 @@ if (!action) {
     if (!input) throw new Error(`Invalid render input for ${REGION}`);
     await stampRender(path.join(RENDER_OUTPUT, REGION), input.contentHash, outputFiles(input.jobs), input.diffHash);
   } else if (action === '--apply') {
-    for (const region of JSON.parse(UPDATE_REGIONS)) await apply(region);
+    const updates = JSON.parse(UPDATE_REGIONS);
+    const skipped = [];
+    for (const region of updates) {
+      if (!await apply(region)) skipped.push(region);
+    }
+    await reportSkipped('Assembly', skipped);
+    if (PARSE_RESULTS) {
+      const parsed = JSON.parse(PARSE_RESULTS);
+      await writeStatus({ parsed, skipped });
+      const complete = Object.entries(parsed).some(([id, at]) => at && !skipped.includes(id));
+      if (GITHUB_OUTPUT) await appendFile(GITHUB_OUTPUT, `complete=${complete}\n`);
+    }
   } else {
     throw new Error(`Unknown action ${action}`);
   }

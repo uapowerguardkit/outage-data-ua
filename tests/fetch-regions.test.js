@@ -127,13 +127,36 @@ test('a regional permission applies only to its own opted-in plugin and hides cr
 
 test('strict CI fetching rejects diagnostic HTML and redacts upstream failures', async t => {
   const outputDir = await workspace(t);
+  const githubOutput = path.join(await workspace(t), 'step-output');
   const warn = t.mock.method(console, 'warn', () => {});
-  const env = { FETCH_STRICT: '1', MAX_FETCH_RETRY: '1' };
+  const env = { FETCH_STRICT: '1', MAX_FETCH_RETRY: '1', GITHUB_OUTPUT: githubOutput };
   t.mock.method(getRegion('poltava'), 'fetch', async () => ({
     ok: false, html: 'diagnostic', reason: 'sensitive response',
   }));
   await assert.rejects(fetchRegions({ sources, onlyRegion: 'poltava', outputDir, env }), /No valid snapshot/);
+  assert.equal(await readFile(githubOutput, 'utf8'), 'failure=response\n');
   assert.doesNotMatch(JSON.stringify(warn.mock.calls), /sensitive/);
+  assert.deepEqual(await readdir(outputDir), []);
+});
+
+test('strict fetching reports only known snapshot reasons and lookup codes', async t => {
+  const outputDir = await workspace(t);
+  const warn = t.mock.method(console, 'warn', () => {});
+  const id = 'ivano-frankivsk';
+  const run = () => fetchRegions({
+    sources: { [id]: 'https://example.invalid/private' }, onlyRegion: id, outputDir, env: { FETCH_STRICT: '1' },
+  });
+  t.mock.method(globalThis, 'fetch', async () => new Response('[]'));
+  await assert.rejects(run(), /No valid snapshot/);
+  assert.match(warn.mock.calls.at(-1).arguments[0], /SNAPSHOT \| 1\/1 \| MISSING_QUEUE_SCHEDULE/);
+  const lookup = new Error('Public schedule unavailable');
+  t.mock.method(getRegion(id), 'fetch', async () => { throw lookup; });
+  for (const [code, expected] of [['LOOKUP_EMPTY', 'LOOKUP_EMPTY'], ['private', 'LOOKUP_FAILED']]) {
+    lookup.code = code;
+    await assert.rejects(run(), /No valid snapshot/);
+    assert.ok(warn.mock.calls.at(-1).arguments[0].includes(` | ${expected} |`));
+  }
+  assert.doesNotMatch(JSON.stringify(warn.mock.calls), /private|Public schedule unavailable/);
   assert.deepEqual(await readdir(outputDir), []);
 });
 

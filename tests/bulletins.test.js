@@ -78,6 +78,9 @@ test('region kirovohrad accepts a leading date on either heading line and reject
   const rows = Array.from({ length: 12 }, (_, i) => 'Черга ' + (1 + Math.floor(i / 2)) + '.' + (1 + i % 2) + ': 04-05:30');
   const parse = html => kirovohrad.parse(html, schedule, now);
   const current = post('31.12.2026', rows);
+  for (const invalid of ['131.12.2026', '31.12.20260']) {
+    assert.throws(() => parse(post(invalid, rows)));
+  }
   const next = post('01.01.2027', rows, '17:00');
   const expected = parse(current + next);
   assert.equal(expected.failedDays.length, 0);
