@@ -121,7 +121,7 @@ for (const [region, reason, direct, fallback] of [
   ['rivne', 'proxy HTTP 403', timeout, () => ({ status: 403, body: 'denied' })],
   ['rivne', 'unknown proxy failure', timeout, () => { throw new Error('unavailable'); }],
   ['rivne', 'direct HTTP 503 and proxy timeout', () => new Response(null, { status: 503 }), timeout],
-  ['sumy', 'two timeouts', timeout, timeout],
+  ['sumy', 'proxy HTTP 429', timeout, () => ({ status: 429, body: 'throttled' })],
 ]) {
   test(region + ' stops after ' + reason + ' even with three attempts configured', async t => {
     const { run, calls, source, dispose, outputDir } = await scenario(t, region, direct, fallback);
@@ -142,8 +142,40 @@ test('rivne never falls back on HTTP 403', async t => {
 test('sumy cannot use the proxy granted to rivne', async t => {
   const { run, calls, source, open } = await scenario(t, 'sumy', timeout);
   await assert.rejects(run({ RIVNE_PROXY_ENABLED: 'true' }), /No valid snapshot/);
-  assert.deepEqual(calls, [['GET', source]]);
+  assert.deepEqual(calls, [['GET', source], ['GET', source]]);
   assert.equal(open.mock.callCount(), 0);
+});
+
+test('sumy stops after a single direct retry when both routes time out', async t => {
+  const { run, calls, source, outputDir } = await scenario(t, 'sumy', timeout, timeout);
+  await assert.rejects(run({ SUMY_PROXY_ENABLED: 'true' }), /No valid snapshot/);
+  assert.deepEqual(calls, [['GET', source], [proxy, source], ['GET', source]]);
+  assert.deepEqual(await readdir(outputDir), []);
+});
+
+test('sumy retries only the second page after the first page used the proxy', async t => {
+  const page = (row, currentPage) => {
+    const frame = JSON.stringify({ newsItems: { data: [row], totalPages: 2 }, currentPage, currentYear: '' });
+    return '<script>self.__next_f.push(' + JSON.stringify([1, frame]) + ')</script>';
+  };
+  const first = page({ id: 1, date: today, categories: [] }, 1);
+  const second = page({
+    id: 2, categories: [{ name: 'ГПВ' }], title: 'Розклад на 01-02-2026',
+    date: today, createdAt: published, content: { content: '<img src="/table.png">' },
+  }, 2);
+  const image = png(780, 1862);
+  let attempts = 0;
+  const { run, calls, source, read } = await scenario(t, 'sumy', url => {
+    if (url.pathname === '/table.png') return new Response(image);
+    if (!url.search || ++attempts === 1) timeout();
+    return new Response(second);
+  }, () => ({ body: first }));
+  await run({ SUMY_PROXY_ENABLED: 'true' });
+  const next = source + '?page=2';
+  assert.deepEqual(calls, [
+    ['GET', source], [proxy, source], ['GET', next], ['GET', next], ['GET', origin + '/table.png'],
+  ]);
+  assert.equal(JSON.parse(await read())[today].image, image.toString('base64'));
 });
 
 test('sumy reads announcements directly and retries only the timed out image via the proxy', async t => {

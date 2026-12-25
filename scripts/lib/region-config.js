@@ -29,6 +29,10 @@ function announcementOrImage(base, target, encoding) {
     // Only same-origin PNG paths, without credentials, query parameters or fragments.
     return target.pathname.endsWith('.png') && target.href === base.origin + target.pathname;
   }
+  return announcementPage(base, target, encoding);
+}
+
+function announcementPage(base, target, encoding) {
   if (encoding !== 'utf-8') return false;
   if (target.href === base.href) return true;
   const page = new URL(base);
@@ -46,7 +50,7 @@ const sharedProxy = new Map([
   ['zaporizhzhia', { pages: [''] }],
   ['chernivtsi', { pages: ['', '?next'] }],
   ['rivne', { canFallback: configuredPage, timeoutRecoveryMs: 12_000 }],
-  ['sumy', { canFallback: announcementOrImage }],
+  ['sumy', { canFallback: announcementOrImage, canRetryPage: announcementPage }],
 ]);
 
 export function proxyPolicy(region) {
@@ -55,6 +59,7 @@ export function proxyPolicy(region) {
     key: secretKeys(grant ? 'poltava' : region).proxyKey,
     pages: grant?.pages?.slice(),
     canFallback: grant?.canFallback,
+    canRetryPage: grant?.canRetryPage,
     timeoutRecoveryMs: grant?.timeoutRecoveryMs,
   };
 }
