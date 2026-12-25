@@ -213,22 +213,24 @@ test('CI plans only downloaded JSON candidates and never selects failed snapshot
   await writeFile(path.join(dir, 'data/kyiv.json'), JSON.stringify(snapshot('kyiv')));
   assert.deepEqual(await plan(), { regions: [], updates: [] });
   const batch = { FETCH_MATRIX: JSON.stringify([{ region: 'kyiv' }, { region: 'kyiv-region' }]) };
-  await assert.rejects(plan(batch), /No verified regional schedules/);
+  assert.deepEqual(await plan(batch), {
+    regions: [], updates: [], parsed: { kyiv: null, 'kyiv-region': null },
+  });
   await mkdir(candidate);
   await writeFile(path.join(candidate, 'kyiv-region.json'), JSON.stringify(snapshot('kyiv-region')));
   const expected = { regions: ['kyiv-region'], updates: ['kyiv-region'] };
   assert.deepEqual(await plan(), expected);
   const summary = path.join(dir, 'summary');
-  assert.deepEqual(await plan({ ...batch, GITHUB_STEP_SUMMARY: summary }), { ...expected, unchanged: 0 });
+  assert.deepEqual(await plan({ ...batch, GITHUB_STEP_SUMMARY: summary }), {
+    ...expected, parsed: { kyiv: null, 'kyiv-region': fixture.lastUpdated },
+  });
   assert.match(await readFile(summary, 'utf8'), /keeping published files for kyiv\n$/);
-  const apply = unchanged => execFileSync(process.execPath, [planner, '--apply'], {
+  execFileSync(process.execPath, [planner, '--apply'], {
     cwd: dir, stdio: 'pipe', env: {
       CANDIDATE_DATA_DIR: 'candidate-data', UPDATE_REGIONS: JSON.stringify(expected.updates),
-      UNCHANGED_REGIONS: String(unchanged), GITHUB_STEP_SUMMARY: summary,
+      GITHUB_STEP_SUMMARY: summary,
     },
   });
-  assert.throws(() => apply(0), /No complete regional snapshots/);
-  apply(1);
   assert.match(await readFile(summary, 'utf8'), /Assembly: keeping published files for kyiv-region/);
   await assert.rejects(readFile(path.join(dir, 'data/kyiv-region.json')), { code: 'ENOENT' });
   await writeFile(path.join(candidate, 'kyiv.json'), JSON.stringify({

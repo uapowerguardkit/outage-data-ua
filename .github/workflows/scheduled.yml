@@ -129,7 +129,7 @@ jobs:
     outputs:
       regions: ${{ steps.plan-render.outputs.regions }}
       updates: ${{ steps.plan-render.outputs.updates }}
-      unchanged: ${{ steps.plan-render.outputs.unchanged }}
+      parsed: ${{ steps.plan-render.outputs.parsed }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -277,14 +277,13 @@ jobs:
     if: >-
       !cancelled() &&
       needs.fetch-and-parse.result == 'success' &&
-      needs.checks.result == 'success' &&
-      needs.fetch-and-parse.outputs.updates != '[]'
+      needs.checks.result == 'success'
     permissions:
       contents: write
     env:
       CANDIDATE_DATA_DIR: candidate-data
       UPDATE_REGIONS: ${{ needs.fetch-and-parse.outputs.updates }}
-      UNCHANGED_REGIONS: ${{ needs.fetch-and-parse.outputs.unchanged }}
+      PARSE_RESULTS: ${{ needs.fetch-and-parse.outputs.parsed }}
       FORCE_RENDER: ${{ inputs.force_render }}
     steps:
       - name: Checkout repository
@@ -305,6 +304,7 @@ jobs:
           node-version: '24'
 
       - name: Download JSON data artifact
+        if: needs.fetch-and-parse.outputs.updates != '[]'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: json-data
@@ -318,16 +318,33 @@ jobs:
           path: rendered-artifacts/
           merge-multiple: true
 
+      - name: Download regional failure categories
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: status-*
+          path: regional-status/
+          merge-multiple: true
+
       # Run even if all render artifacts are missing. Unverified regions stay untouched.
-      - name: Apply only complete regional snapshots
-        run: node scripts/plan-render.js --apply
+      - name: Apply complete snapshots and report every selected region
+        id: assemble
+        run: |
+          test -n "$PARSE_RESULTS"
+          node scripts/plan-render.js --apply
+          cat STATUS.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Preview the single publication outside main
         if: github.ref != 'refs/heads/main'
         run: |
-          git add -- data/ images/
+          git add -- data/ images/ STATUS.md
           git diff --cached --shortstat
 
       - name: Commit and push all changes
         if: github.ref == 'refs/heads/main'
         run: bash scripts/publish-schedules.sh
+
+      - name: Fail after reporting a complete outage
+        if: steps.assemble.outputs.complete != 'true'
+        run: |
+          echo "::error::No complete regional snapshots"
+          exit 1

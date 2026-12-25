@@ -127,12 +127,14 @@ test('a regional permission applies only to its own opted-in plugin and hides cr
 
 test('strict CI fetching rejects diagnostic HTML and redacts upstream failures', async t => {
   const outputDir = await workspace(t);
+  const githubOutput = path.join(await workspace(t), 'step-output');
   const warn = t.mock.method(console, 'warn', () => {});
-  const env = { FETCH_STRICT: '1', MAX_FETCH_RETRY: '1' };
+  const env = { FETCH_STRICT: '1', MAX_FETCH_RETRY: '1', GITHUB_OUTPUT: githubOutput };
   t.mock.method(getRegion('poltava'), 'fetch', async () => ({
     ok: false, html: 'diagnostic', reason: 'sensitive response',
   }));
   await assert.rejects(fetchRegions({ sources, onlyRegion: 'poltava', outputDir, env }), /No valid snapshot/);
+  assert.equal(await readFile(githubOutput, 'utf8'), 'failure=response\n');
   assert.doesNotMatch(JSON.stringify(warn.mock.calls), /sensitive/);
   assert.deepEqual(await readdir(outputDir), []);
 });

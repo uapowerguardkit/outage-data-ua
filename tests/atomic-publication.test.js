@@ -57,7 +57,7 @@ async function writeSet(work, dataDir, output, fresh) {
   }
 }
 
-test('one commit publishes five regions, keeps the sixth after PNG damage and skips an unchanged poll', async t => {
+test('one commit publishes five regions, keeps the sixth after PNG damage and reports unchanged polls', async t => {
   const dir = await mkdtemp(path.join(tmpdir(), 'outage-atomic-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const origin = path.join(dir, 'origin.git');
@@ -75,10 +75,13 @@ test('one commit publishes five regions, keeps the sixth after PNG damage and sk
   // Simulate a partial download after the render worker verified and stamped its output.
   const damaged = 'odesa';
   await truncate(path.join(work, 'rendered-artifacts', damaged, 'gpv-all-tomorrow.png'), 32);
+  const output = path.join(dir, 'workflow-output');
+  const parsed = Object.fromEntries(regions.map(id => [id, '2026-06-21T21:30:00Z']));
   run(work, process.execPath, [planner, '--apply'], {
     CANDIDATE_DATA_DIR: 'candidate-data', UPDATE_REGIONS: JSON.stringify(regions), FORCE_RENDER: 'true',
-    UNCHANGED_REGIONS: '0',
+    PARSE_RESULTS: JSON.stringify(parsed), GITHUB_OUTPUT: output, GITHUB_RUN_ID: '101',
   });
+  assert.match(await readFile(output, 'utf8'), /^complete=true$/m);
   run(work, 'bash', [publish], { GITHUB_RUN_ID: '101' });
   const head = git(origin, 'rev-parse', 'main');
   assert.equal(git(origin, 'rev-list', 'main'), `${head}\n${initial}`);
@@ -86,7 +89,10 @@ test('one commit publishes five regions, keeps the sixth after PNG damage and sk
 
   const stage = path.join(dir, 'next-poll');
   git(dir, 'clone', origin, stage);
-  const expected = [];
+  const expected = ['STATUS.md'];
+  const report = await readFile(path.join(stage, 'STATUS.md'), 'utf8');
+  assert.match(report, /images\/odesa\/\) \| 22\.06\.2026 00:30:00 \| \d+ \| 0 \| ❌ Не оновлено: рендер/);
+  assert.match(report, /images\/kyiv\/\) \| 22\.06\.2026 00:30:00 \| (\d+) \| \1 \| ✅ Оновлено/);
   for (const region of regions.filter(id => id !== damaged)) {
     const json = region + '.json';
     const candidate = JSON.parse(await readFile(path.join(work, 'candidate-data', json), 'utf8'));
@@ -115,20 +121,62 @@ test('one commit publishes five regions, keeps the sixth after PNG damage and sk
     data.lastUpdateStatus.attempt++;
     await writeFile(path.join(candidates, region + '.json'), JSON.stringify(data));
   }
-  const output = path.join(dir, 'workflow-output');
   run(stage, process.execPath, [planner], {
     CANDIDATE_DATA_DIR: candidates, GITHUB_OUTPUT: output, FORCE_RENDER: 'false',
     FETCH_MATRIX: JSON.stringify(regions.map(region => ({ region }))),
   });
   const plan = await readFile(output, 'utf8');
-  assert.match(plan, /^unchanged=6$/m);
+  const results = plan.match(/^parsed=(.*)$/m)[1];
+  assert.equal(JSON.parse(results).kyiv, '2026-12-21T08:05:00Z');
   assert.match(plan, /^regions=\[\]$/m);
   const updates = plan.match(/^updates=(.*)$/m)?.[1];
   assert.equal(updates, '[]');
   run(work, process.execPath, [planner, '--apply'], {
-    CANDIDATE_DATA_DIR: candidates, UPDATE_REGIONS: updates, FORCE_RENDER: 'false',
+    CANDIDATE_DATA_DIR: candidates, UPDATE_REGIONS: updates, FORCE_RENDER: 'false', PARSE_RESULTS: results,
+    GITHUB_RUN_ID: '102',
   });
   run(work, 'bash', [publish], { GITHUB_RUN_ID: '102' });
-  assert.equal(git(origin, 'rev-parse', 'main'), head);
-  assert.equal(git(work, 'rev-parse', 'HEAD'), head);
+  assert.equal(git(origin, 'diff', '--name-only', head, 'main'), 'STATUS.md');
+  const latest = await readFile(path.join(work, 'STATUS.md'), 'utf8');
+  assert.match(latest, /images\/kyiv\/\) \| 21\.12\.2026 10:05:00 \| \d+ \| 0 \| ✅ Без змін/);
+  assert.match(latest, /runs\/101\) \| 6 \| 5 \| 1 \|/);
+  assert.match(latest, /runs\/102\) \| 6 \| 6 \| 0 \|/);
+
+  // A failed single-region run reports the failure before CI exits nonzero.
+  await writeFile(output, '');
+  run(work, process.execPath, [planner, '--apply'], {
+    CANDIDATE_DATA_DIR: candidates, UPDATE_REGIONS: '[]', PARSE_RESULTS: '{"kyiv":null}', GITHUB_OUTPUT: output,
+  });
+  assert.equal((await readFile(output, 'utf8')).trim(), 'complete=false');
+  const failed = await readFile(path.join(work, 'STATUS.md'), 'utf8');
+  assert.match(failed, /images\/kyiv\/\) \| 21\.12\.2026 10:05:00 \| \d+ \| 0 \| ❌ Не оновлено: завантаження/);
+  assert.match(failed, /images\/odesa\/\) \| 21\.12\.2026 10:05:00 \| \d+ \| 0 \| Не перевірявся/);
+});
+
+test('status limits history, counts new PNGs and never republishes arbitrary diagnostic text', async t => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'outage-status-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  run(dir, 'git', ['init', '--initial-branch=main']);
+  run(dir, 'git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '--allow-empty', '-m', 'Base']);
+  await mkdir(path.join(dir, 'images/kyiv'), { recursive: true });
+  await writeFile(path.join(dir, 'images/kyiv/new.png'), image([100, 100, 100, 255]));
+  await mkdir(path.join(dir, 'regional-status'));
+  await writeFile(path.join(dir, 'regional-status/odesa.txt'), 'parse\n');
+  await writeFile(path.join(dir, 'regional-status/sumy.txt'), 'private marker\n');
+  const status = path.join(dir, 'STATUS.md');
+  await writeFile(status, 'private marker\n');
+  for (let id = 1; id <= 7; id++) {
+    run(dir, process.execPath, [planner, '--apply'], {
+      CANDIDATE_DATA_DIR: 'candidate-data', UPDATE_REGIONS: '[]', GITHUB_RUN_ID: String(id),
+      PARSE_RESULTS: JSON.stringify({ kyiv: '2026-12-31T22:00:00Z', odesa: null, sumy: null, 'old-region': '2026-12-31T22:00:00Z' }),
+    });
+  }
+  const report = await readFile(status, 'utf8');
+  assert.doesNotMatch(report, /private marker|runs\/1\)/);
+  assert.equal(report.match(/actions\/runs\//g).length, 6);
+  assert.match(report, /runs\/7\) \| 4 \| 2 \| 2 \|/);
+  assert.match(report, /images\/old-region\/\) \| 01\.01\.2027 00:00:00/);
+  assert.match(report, /images\/kyiv\/\) \| 01\.01\.2027 00:00:00 \| 1 \| 1 \|/);
+  assert.match(report, /парсинг \| 1 \| Одеська область/);
+  assert.match(report, /завантаження або парсинг \| 1 \| Сумська область/);
 });

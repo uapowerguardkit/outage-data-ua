@@ -23,6 +23,8 @@ export async function regionUpdate(region, { dataDir, previousDir, prepare = fal
   let data = await readJsonIfPresent(candidate);
   if (data?.regionId && data.regionId !== region) throw new Error(`Unexpected region in ${file}`);
   if (data?.lastUpdateStatus?.ok === false || !data?.fact || !data?.meta?.contentHash) return null;
+  // An unchanged candidate is replaced with the published bytes below.
+  const parsedAt = data.lastUpdated;
 
   const previous = previousDir && await readJsonIfPresent(path.join(previousDir, file));
   const savedDiff = previousDir && await readJsonIfPresent(scheduleDiffPath(previousDir, region));
@@ -53,7 +55,7 @@ export async function regionUpdate(region, { dataDir, previousDir, prepare = fal
     data, previous: trusted ? previous : undefined, diff, savedDiff, missing,
   });
   return {
-    region, candidate, diffFile, published, contentHash, diffHash, files, jobs,
+    region, candidate, diffFile, published, contentHash, diffHash, files, jobs, parsedAt,
     update: jobs.length > 0 || (previousDir && !same),
   };
 }
