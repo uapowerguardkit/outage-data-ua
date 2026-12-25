@@ -116,6 +116,7 @@ export async function writeStatus({ parsed, skipped, now = Date.now(), runId = p
   regions.sort((a, b) => a.name.localeCompare(b.name, 'uk'));
   for (const { id, name } of regions) {
     const data = await readJsonIfPresent(`data/${id}.json`);
+    const days = publishedDays(data);
     const last = parsed[id] ? kyivTime(parsed[id]) : times.get(id) ?? (data?.lastUpdated ? kyivTime(data.lastUpdated) : '—');
     let result = 'Не перевірявся';
     if (Object.hasOwn(parsed, id)) {
@@ -132,6 +133,9 @@ export async function writeStatus({ parsed, skipped, now = Date.now(), runId = p
         updated++;
         result = '✅ Оновлено';
       } else result = '✅ Без змін';
+      if (parsed[id] && !skipped.includes(id) && data?.fact && !days.has(today)) {
+        result += ' · розкладу на сьогодні немає';
+      }
     }
     const count = await availableImages(id);
     const delta = changed.get(id) ?? 0;
@@ -142,7 +146,6 @@ export async function writeStatus({ parsed, skipped, now = Date.now(), runId = p
     const files = data?.fact ? expectedImages(data) : [];
     const missing = await missingImages(`images/${id}`, files);
     if (files.length && !missing.size) complete++;
-    const days = publishedDays(data);
     if (days.has(today)) current++;
     if (days.has(tomorrow)) next++;
     const dates = [...days.keys()].sort();

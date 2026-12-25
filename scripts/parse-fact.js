@@ -137,6 +137,9 @@ function emptySchedule(regionId) {
 
 function buildOutput(regionId, affiliation, existing, parsed) {
   const { fact, preset, attention, failedDays, hashInput } = parsed;
+  if (parsed.pending && Object.keys(existing?.fact?.data ?? {}).some(day => Number(day) >= fact.today && !Object.hasOwn(fact.data, day))) {
+    throw new Error('Pending schedule would replace published data');
+  }
   for (const day of failedDays) {
     const previous = existing?.fact?.data?.[day];
     if (previous) fact.data[day] = previous;

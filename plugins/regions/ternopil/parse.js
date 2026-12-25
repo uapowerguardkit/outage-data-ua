@@ -51,6 +51,10 @@ export default function parse(snapshot, schedule, now = Date.now()) {
   const { year, month, day, hour, minute, second } = partsAt(now);
   const wallTime = Date.UTC(year, month - 1, day, hour, minute, second);
   const rows = JSON.parse(snapshot);
+  if (Array.isArray(rows?.pendingGroups) && rows.pendingGroups.length === mainGroups.length &&
+      rows.pendingGroups.every((group, i) => group === mainGroups[i]) && Object.keys(rows).length === 1) {
+    return schedule.fromHalfHours({ today, days: {}, pendingGroups: mainGroups });
+  }
   const byDate = new Map([[today + 'T00:00:00Z', []], [tomorrow + 'T00:00:00Z', []]]);
   for (const row of rows) {
     if (!byDate.has(row.dateGraph)) throw new Error('Unexpected schedule date');

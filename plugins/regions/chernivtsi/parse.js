@@ -52,9 +52,14 @@ function readTable(doc, date, dom) {
 function confirmUnrestricted(html, date, now, schedule) {
   let latest = -Infinity;
   let confirmed = false;
+  let historical = false;
   for (const { text, published } of messages(html, schedule)) {
     const dates = [...new Set(text.match(/\b\d{2}\.\d{2}\.\d{4}\b/g))];
-    if (dates.length === 1 && dates[0] !== dateLabel(date)) continue;
+    if (dates.length === 1 && dates[0] !== dateLabel(date)) {
+      const target = dates[0].split('.').reverse().join('-');
+      if (target < date && Number.isFinite(published) && kyivDates(published).includes(target)) historical = true;
+      continue;
+    }
     if (!Number.isFinite(published) || published > now) throw new Error('Invalid announcement time');
     if (published < latest) continue;
     const [title, notice, ...footer] = text.split('\n');
@@ -65,6 +70,7 @@ function confirmUnrestricted(html, date, now, schedule) {
       !/крім|винят|зміни|аварійн|відключенн|обмеженн[яю]|\d{1,2}:\d{2}/iu.test(footer.join(' '));
     latest = published;
   }
+  if (latest === -Infinity && historical) return null;
   if (!confirmed) throw new Error('Unconfirmed full-day supply');
   return Object.fromEntries(queues.map(queue => [queue, Array(48).fill('on')]));
 }
@@ -79,7 +85,8 @@ export default function parse(html, schedule, now = Date.now()) {
   const failedDays = [];
   const inlineTomorrow = byId('gsv_24h_v2');
   if (byId('gsv_24h') || inlineTomorrow) {
-    days[today] = confirmUnrestricted(bulletin, today, now, schedule);
+    const current = confirmUnrestricted(bulletin, today, now, schedule);
+    if (current) days[today] = current;
   } else {
     days[today] = readTable(doc, today, dom);
   }
@@ -96,5 +103,5 @@ export default function parse(html, schedule, now = Date.now()) {
       failedDays.push(tomorrow);
     }
   }
-  return schedule.fromHalfHours({ today, days, failedDays });
+  return schedule.fromHalfHours({ today, days, failedDays, pendingGroups: days[today] ? undefined : queues });
 }

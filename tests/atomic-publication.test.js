@@ -163,6 +163,8 @@ test('status limits history, counts new PNGs and never republishes arbitrary dia
   await mkdir(path.join(dir, 'regional-status'));
   await writeFile(path.join(dir, 'regional-status/odesa.txt'), 'parse\n');
   await writeFile(path.join(dir, 'regional-status/sumy.txt'), 'private marker\n');
+  await mkdir(path.join(dir, 'data'));
+  await writeFile(path.join(dir, 'data/kyiv.json'), JSON.stringify({ fact: { data: {} }, preset: { data: {} } }));
   const status = path.join(dir, 'STATUS.md');
   await writeFile(status, 'private marker\n');
   for (let id = 1; id <= 7; id++) {
@@ -176,7 +178,7 @@ test('status limits history, counts new PNGs and never republishes arbitrary dia
   assert.equal(report.match(/actions\/runs\//g).length, 6);
   assert.match(report, /runs\/7\) \| 4 \| 2 \| 2 \|/);
   assert.match(report, /images\/old-region\/\) \| 01\.01\.2027 00:00:00/);
-  assert.match(report, /images\/kyiv\/\) \| 01\.01\.2027 00:00:00 \| 1 \| 1 \|/);
+  assert.match(report, /images\/kyiv\/\) \| 01\.01\.2027 00:00:00 \| 1 \| 1 \| ✅ Оновлено · розкладу на сьогодні немає/);
   assert.match(report, /парсинг \| 1 \| Одеська область/);
   assert.match(report, /завантаження або парсинг \| 1 \| Сумська область/);
 });

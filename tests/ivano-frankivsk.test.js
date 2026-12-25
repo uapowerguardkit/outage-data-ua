@@ -61,8 +61,18 @@ test('region ivano-frankivsk makes 12 same-origin requests, at most three at a t
   assert.equal(fact.data[tomorrow]['GPV6.2'][10], 'second');
 });
 
-test('region ivano-frankivsk fails the batch on HTTP errors and invalid or empty responses', async () => {
-  for (const [status, body] of [[503, '[]'], [200, '[]'], [200, '{}'], [200, '<html>']]) {
+test('region ivano-frankivsk requires all twelve empty lists before reporting no publication', async () => {
+  const { html } = await region.fetch({ url, request: async () => ({ status: 200, body: '[]' }) });
+  const { fact, preset } = region.parse(html, schedule, now);
+  assert.deepEqual(fact.data, {});
+  assert.equal(Object.keys(preset.data).length, 12);
+  await assert.rejects(region.fetch({ url, request: async target => ({
+    status: 200, body: new URL(target).searchParams.get('queue') === '6.2' ? '[]' : '[{}]',
+  }) }), /Missing queue/);
+});
+
+test('region ivano-frankivsk fails the batch on HTTP errors and invalid responses', async () => {
+  for (const [status, body] of [[503, '[]'], [200, '{}'], [200, '<html>']]) {
     let calls = 0;
     await assert.rejects(region.fetch({ url, request: async () => {
       calls++;

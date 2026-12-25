@@ -16,6 +16,7 @@ export default function parse(html, schedule, now = Date.now()) {
   const document = parseDocument(html);
   const [today, tomorrow] = kyivDates(now);
   const days = {};
+  let pendingGroups;
   const seen = new Set();
 
   for (const table of DomUtils.getElementsByTagName('table', document)) {
@@ -38,12 +39,15 @@ export default function parse(html, schedule, now = Date.now()) {
       if (cells.length !== groups.length) throw new Error('Incomplete schedule row');
       checkColumns([label, ...cells]);
       const values = cells.map(cell => textFromHtml(DomUtils.getInnerHTML(cell)));
-      if (date === tomorrow && values.every(text => text === 'Очікується')) continue;
+      if (values.every(text => text === 'Очікується')) {
+        if (date === today) pendingGroups = groups;
+        continue;
+      }
       days[date] = Object.fromEntries(groups.map((group, index) =>
         [group, parseIntervals(values[index], outageSlots)]));
     }
   }
 
   const update = /Оновлено:\s*(\d{2}\.\d{2}\.\d{4} \d{2}:\d{2})/.exec(DomUtils.innerText(document))?.[1] ?? null;
-  return fromHalfHours({ today, days, update });
+  return fromHalfHours({ today, days, update, pendingGroups });
 }

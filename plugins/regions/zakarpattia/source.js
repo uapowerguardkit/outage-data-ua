@@ -21,6 +21,7 @@ export async function fetchSchedule({ url, request }) {
     if (key === nextKey && (!matches.length || (matches.length === 1 && matches[0].value === ''))) return undefined;
     if (matches.length !== 1) throw new Error('Missing or duplicate image entry');
     const { value, date } = matches[0];
+    if (key === currentKey && value === '') return { pending: true };
     if (typeof value !== 'string' || !/^\/media\/\d{4}\/\d{2}\/[a-z0-9_-]+\.png$/i.test(value)) {
       throw new Error('Unexpected image path');
     }

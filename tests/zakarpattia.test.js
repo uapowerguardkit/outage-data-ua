@@ -109,6 +109,12 @@ test('region zakarpattia requests only the selected image paths and omits metada
   const options = { encoding: 'base64', png: { width: 2020, height: 530 } };
   assert.deepEqual(calls, [[current.value, options], [next.value, options]]);
   calls.length = 0;
+  const pending = await fetch([{ ...current, value: '' }, { ...next, value: '' }]);
+  const { fact, preset } = parse(JSON.stringify(pending), schedule, now);
+  assert.deepEqual(fact.data, {});
+  assert.equal(Object.keys(preset.data).length, 12);
+  assert.equal(calls.length, 0);
+  await assert.rejects(fetch([]), /Missing/);
   assert.deepEqual(await fetch([current, { ...next, value: '' }]), { today: entry('synthetic') });
   assert.deepEqual(await fetch([current, { ...next, value: '//example.invalid/x.png' }]), {
     today: entry('synthetic'), tomorrow: null,

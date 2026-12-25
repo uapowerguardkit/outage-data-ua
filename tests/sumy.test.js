@@ -20,9 +20,8 @@ const shapes = {
   6: '03993660006363096366900096303906963',
 };
 
-function sample({ tall = false, first = '00:30-02:00', duration = '1___.30__.', omit = -1,
+function sample({ tall = false, width = tall ? 782 : 780, first = '00:30-02:00', duration = '1___.30__.', omit = -1,
   second = false, fragment = false, date = '01.02.2026', damaged = false } = {}) {
-  const width = tall ? 782 : 780;
   const png = new PNG({ width, height: tall ? 1870 : 1862 });
   const rect = (x, y, w, h, color) => {
     for (let i = 0; i < h; i++) for (let j = 0; j < w; j++) {
@@ -68,7 +67,15 @@ function sample({ tall = false, first = '00:30-02:00', duration = '1___.30__.', 
 const record = image => ({ published: now, image });
 const parse = img => region.parse(JSON.stringify({ [today]: record(img) }), schedule, now);
 
-test('region sumy validates dates, queue labels and printed durations in both layouts', () => {
+test('region sumy validates all twelve rows in the single-column layout', () => {
+  const { fact } = parse(sample({ width: 652 }));
+  assert.deepEqual(fact.data, parse(sample()).fact.data);
+  assert.throws(() => parse(sample({ width: 652, omit: 11 })), /Missing queue intervals/);
+  assert.throws(() => parse(sample({ width: 652, duration: '2___.30__.' })), /Inconsistent outage duration/);
+  assert.throws(() => parse(sample({ width: 652, tall: true })), /Unsupported schedule layout/);
+});
+
+test('region sumy validates dates, queue labels and printed durations in both multi-column layouts', () => {
   for (const tall of [false, true]) {
     const { fact, preset } = parse(sample({ tall }));
     assert.equal(Object.keys(fact.data[fact.today]).length, 12);
@@ -114,7 +121,7 @@ test('region sumy selects the latest revision before fetching a single PNG', asy
     if (target === url + '?page=2') return { status: 200, body: page([post(2, '11')], 2, 2) };
     assert.equal(options.encoding, 'base64');
     assert.deepEqual(options.png, [
-      ...[780, 1052, 1324, 1596, 1868].map(width => ({ width, height: 1862 })),
+      ...[652, 780, 1052, 1324, 1596, 1868].map(width => ({ width, height: 1862 })),
       ...[782, 1054, 1326, 1598, 1870].map(width => ({ width, height: 1870 })),
     ]);
     return { status: 200, body: image };

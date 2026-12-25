@@ -52,7 +52,11 @@ test('region rivne omits a wholly pending tomorrow and never fills it with power
   assert.deepEqual(Object.keys(fact.data), [String(fact.today)]);
   assert.equal(fact.update, null);
   assert.deepEqual(failedDays, []);
-  assert.throws(() => parse(page(row(today, pending))));
+  const result = parse(page(row(today, pending) + row(tomorrow, values)));
+  assert.equal(result.fact.data[result.fact.today], undefined);
+  assert.equal(Object.keys(result.preset.data).length, 12);
+  assert.equal(result.fact.data[result.fact.today + 86400]['GPV6.2'][1], 'second');
+  assert.throws(() => parse(page(row(today, ['05:00-06:00', ...pending.slice(1)]))));
   assert.throws(() => parse(page(row(today, values) + row(tomorrow, ['05:00-06:00', ...pending.slice(1)]))));
 });
 

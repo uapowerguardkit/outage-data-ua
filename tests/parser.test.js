@@ -13,6 +13,23 @@ import { parseFile } from '../scripts/parse-fact.js';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const incident = JSON.parse(await readFile(new URL('fixtures/kyiv-midnight.json', import.meta.url), 'utf8'));
 
+test('pending publication keeps the queue plan and cannot erase a confirmed schedule', async t => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'pending-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const input = path.join(dir, 'input.json');
+  const output = path.join(dir, 'output.json');
+  const options = { input, output, strict: true, region: 'ivano-frankivsk' };
+  await writeFile(input, JSON.stringify(Object.fromEntries(schedule.standardGroups.map(group => [group, []]))));
+  assert.equal(parseFile(options), true);
+  const data = JSON.parse(await readFile(output, 'utf8'));
+  assert.deepEqual(data.fact.data, {});
+  assert.equal(Object.keys(data.preset.data).length, 12);
+  data.fact.data[data.fact.today] = { 'GPV1.1': { 1: 'no' } };
+  await writeFile(output, JSON.stringify(data));
+  assert.equal(parseFile(options), false);
+  assert.deepEqual(JSON.parse(await readFile(output, 'utf8')), data);
+});
+
 test('a missing first snapshot records an error without inventing schedule data', async t => {
   const dir = await mkdtemp(path.join(tmpdir(), 'outage-empty-'));
   t.after(() => rm(dir, { recursive: true, force: true }));

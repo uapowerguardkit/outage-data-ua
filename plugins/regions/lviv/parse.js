@@ -70,26 +70,72 @@ function currentDay(html, items, today, schedule) {
   return { ...latest, queues };
 }
 
+function checkPendingArchive(items, today, schedule) {
+  const label = today.split('-').reverse().join('.');
+  let newest = '';
+  const revisions = [];
+  for (const tab of items) {
+    if (tab.name !== 'Tomorrow' && tab.rawHtml) throw new Error('Conflicting current schedule');
+    if (tab.children != null && !Array.isArray(tab.children)) throw new Error('Invalid schedule archive');
+    for (const entry of tab.children ?? []) {
+      if (entry.rawHtml != null && typeof entry.rawHtml !== 'string') throw new Error('Invalid schedule archive');
+      const text = entry.rawHtml ? scheduleText(entry.rawHtml, schedule) : '';
+      const content = `${entry.name ?? ''}\n${text}`;
+      if (content.includes(label) || content.includes(today)) throw new Error('Conflicting current schedule');
+      if (!entry.rawHtml) continue;
+      const match = /^Розклад погодинних відключень на (\d{2})\.(\d{2})\.(\d{4})(?:\n|$)/u.exec(text);
+      if (!match) throw new Error('Invalid schedule archive');
+      const date = [match[3], match[2], match[1]].join('-');
+      if (date >= today || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date) {
+        throw new Error('Invalid archive date');
+      }
+      if (date > newest) {
+        newest = date;
+        revisions.length = 0;
+      }
+      if (date === newest) revisions.push(text);
+    }
+  }
+  if (!newest) throw new Error('Missing schedule archive');
+  const versions = new Map();
+  for (const text of revisions) {
+    const { key } = edition(text, newest, schedule);
+    if (versions.has(key) && versions.get(key) !== text) throw new Error('Conflicting revisions');
+    versions.set(key, text);
+  }
+}
+
 export default function parse(snapshot, schedule, now = Date.now()) {
   const [today, tomorrow] = kyivDates(now);
   const members = JSON.parse(snapshot)?.['hydra:member'];
   const items = members?.[0]?.menuItems;
   if (members?.length !== 1 || !Array.isArray(items)) throw new Error('Missing schedule collection');
   const current = items.filter(tab => tab.name === 'Today');
-  if (current.length !== 1 || !current[0].rawHtml) throw new Error('Missing or duplicate current schedule');
-  let latest = currentDay(current[0].rawHtml, items, today, schedule);
-  const days = { [today]: latest.queues };
-  const failedDays = [];
+  if (current.length !== 1 || typeof current[0].rawHtml !== 'string') throw new Error('Missing or duplicate current schedule');
   const next = items.filter(tab => tab.name === 'Tomorrow');
+  const days = {};
+  const failedDays = [];
+  let latest;
+  if (current[0].rawHtml === '') {
+    checkPendingArchive(items, today, schedule);
+    if (next.length > 1 || (next.length && typeof next[0].rawHtml !== 'string')) throw new Error('Conflicting next schedule');
+  } else {
+    latest = currentDay(current[0].rawHtml, items, today, schedule);
+    days[today] = latest.queues;
+  }
   if (next.length > 1) failedDays.push(tomorrow);
   else if (next[0]?.rawHtml?.trim()) {
     try {
       const pending = edition(scheduleText(next[0].rawHtml, schedule), tomorrow, schedule);
       days[tomorrow] = pending.queues;
-      if (pending.key > latest.key) latest = pending;
-    } catch {
+      if (!latest || pending.key > latest.key) latest = pending;
+    } catch (error) {
+      if (!latest) throw error;
       failedDays.push(tomorrow);
     }
   }
-  return schedule.fromHalfHours({ today, days, update: latest.update, failedDays });
+  return schedule.fromHalfHours({
+    today, days, update: latest?.update, failedDays,
+    pendingGroups: days[today] ? undefined : schedule.standardGroups,
+  });
 }
