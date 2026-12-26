@@ -1,6 +1,6 @@
 {
   "regionId": "mykolaiv",
-  "lastUpdated": "2026-12-26T15:40:59.487Z",
+  "lastUpdated": "2026-12-26T18:15:56.600Z",
   "fact": {
     "data": {
       "1798236000": {
@@ -207,8 +207,8 @@
           "18": "yes",
           "19": "maybe",
           "20": "maybe",
-          "21": "second",
-          "22": "first",
+          "21": "maybe",
+          "22": "maybe",
           "23": "yes",
           "24": "yes"
         },
@@ -603,12 +603,12 @@
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-26T15:40:59.487Z",
-    "attempt": 38
+    "at": "2026-12-26T18:15:56.600Z",
+    "attempt": 39
   },
   "meta": {
     "schemaVersion": "1.0.0",
-    "contentHash": "1258752caaf67e337953a448065fee6f99fd04ee2a5ab9fc0c2c118d0cad33d4",
+    "contentHash": "f0eed6dccf65c0ecb03102d6cd13407cfa723a5deed1992eda8f3a1a327cef39",
     "attentionHash": null
   },
   "regionAffiliation": "Миколаївська область"
