@@ -1,0 +1,157 @@
+name: Regional schedule
+
+on:
+  workflow_call:
+    inputs:
+      base_sha:
+        required: true
+        type: string
+      region:
+        required: true
+        type: string
+      browser:
+        required: true
+        type: boolean
+      batch:
+        required: true
+        type: boolean
+      proxy_enabled:
+        required: true
+        type: boolean
+    secrets:
+      source:
+        required: false
+      proxy_url:
+        required: false
+      restricted_terms:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  snapshot:
+    name: Fetch and parse
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      # Pass only a boolean to setup. The source and proxy belong to the fetch step.
+      - name: Check whether this region has a source
+        id: source
+        env:
+          CONFIGURED: ${{ secrets.source && 'true' || 'false' }}
+        run: echo "configured=$CONFIGURED" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout fetch plugins
+        if: steps.source.outputs.configured == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout: |
+            scripts
+            plugins
+            data
+
+      - name: Verify the selected snapshot
+        if: steps.source.outputs.configured == 'true'
+        env:
+          BASE_SHA: ${{ inputs.base_sha }}
+        run: test "$(git rev-parse HEAD)" = "$BASE_SHA"
+
+      - name: Setup Node.js
+        if: steps.source.outputs.configured == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        if: steps.source.outputs.configured == 'true'
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Prepare offline Ukrainian text recognition
+        if: steps.source.outputs.configured == 'true' && inputs.region == 'chernihiv'
+        run: |
+          if ! command -v tesseract || ! tesseract --list-langs | grep -qx ukr; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends tesseract-ocr tesseract-ocr-ukr
+          fi
+
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        if: steps.source.outputs.configured == 'true' && inputs.browser
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-chromium-shell-${{ hashFiles('node_modules/playwright-core/browsers.json') }}
+
+      - name: Ensure Playwright Chromium is installed
+        if: steps.source.outputs.configured == 'true' && inputs.browser && steps.playwright-cache.outputs.cache-hit != 'true'
+        run: node_modules/.bin/playwright install --only-shell chromium
+
+      - name: Fetch regional snapshot
+        id: fetch
+        if: steps.source.outputs.configured == 'true'
+        continue-on-error: ${{ inputs.batch }}
+        env:
+          REGION: ${{ inputs.region }}
+          REGION_SOURCE: ${{ secrets.source }}
+          REGION_PROXY_ENABLED: ${{ inputs.proxy_enabled }}
+          REGION_PROXY_URL: ${{ secrets.proxy_url }}
+          FETCH_STRICT: '1'
+          FETCH_BATCH: ${{ inputs.batch && '1' || '0' }}
+        run: node scripts/fetch-regions.js
+
+      # Parse on the fetch runner. Raw HTML must never be uploaded.
+      - name: Normalize the regional schedule
+        id: normalize
+        if: steps.fetch.outcome == 'success'
+        continue-on-error: ${{ inputs.batch }}
+        env:
+          REGION: ${{ inputs.region }}
+          RESTRICTED_SOURCE_TERMS: ${{ secrets.restricted_terms }}
+        run: |
+          node scripts/parse-fact.js --strict --pretty --region "$REGION" \
+            --in "outputs/$REGION.html" --out "data/$REGION.json"
+
+      # The checkout already contains the previous JSON, even after a failed parse.
+      - name: Share only the normalized schedule
+        if: steps.normalize.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: schedule-${{ inputs.region }}
+          path: data/${{ inputs.region }}.json
+          retention-days: 1
+          if-no-files-found: error
+
+      - name: Report skipped region
+        if: "!cancelled() && steps.normalize.outcome != 'success'"
+        env:
+          REGION: ${{ inputs.region }}
+          CATEGORY: >-
+            ${{ steps.source.outputs.configured != 'true' && 'configuration' ||
+                steps.normalize.outcome == 'failure' && 'parse' ||
+                steps.fetch.outputs.failure == 'image' && 'image' ||
+                steps.fetch.outputs.failure == 'response' && 'response' ||
+                steps.fetch.outcome == 'failure' && 'fetch' || 'setup' }}
+        run: |
+          echo "::warning::No verified schedule for $REGION. Keeping the published snapshot."
+          printf '%s\n' "$CATEGORY" > "$RUNNER_TEMP/$REGION.txt"
+
+      - name: Record abbreviated schedule coverage
+        if: steps.normalize.outcome == 'success' && steps.normalize.outputs.coverage != ''
+        env:
+          REGION: ${{ inputs.region }}
+          COVERAGE: ${{ steps.normalize.outputs.coverage }}
+        run: printf '%s\n' "$COVERAGE" > "$RUNNER_TEMP/$REGION.txt"
+
+      - name: Share the failure category or schedule coverage
+        if: "!cancelled() && (steps.normalize.outcome != 'success' || steps.normalize.outputs.coverage != '')"
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: status-${{ inputs.region }}
+          path: ${{ runner.temp }}/${{ inputs.region }}.txt
+          retention-days: 1
+          if-no-files-found: error

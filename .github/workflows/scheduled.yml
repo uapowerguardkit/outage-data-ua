@@ -1,197 +1,350 @@
 name: Scheduled Pipeline
 permissions:
-  contents: write
+  contents: read
+
+# Share this queue with squash-main.yml so each run sees the last published snapshot.
+concurrency:
+  group: outage-data-pipeline-${{ github.ref }}
+  queue: max
 
 on:
-  schedule:
-    # Runs every 15 minutes at :00, :15, :30, :45
-    # NOTE: GitHub Actions cron uses UTC time. Adjust if you need specific local times.
-    - cron: '*/15 * * * *'
-  # Allows manual trigger from the Actions tab
+  # External Cron and manual runs share this dispatch entry point.
   workflow_dispatch:
     inputs:
       region:
-        description: 'Optional: process only this region id (must match a key in REGION_SOURCES_JSON)'
+        description: 'Optional: process only this registered region ID'
         required: false
         type: string
+      force_render:
+        description: 'Regenerate PNGs even when the schedule is unchanged'
+        type: boolean
+        default: false
 
 jobs:
-  run:
-    name: Fetch upstream HTML per region
-    runs-on: ubuntu-latest
-    env:
-      # Expose the secret JSON map {"regionId": "url", ...}
-      REGION_SOURCES_JSON: ${{ secrets.REGION_SOURCES_JSON }}
-      # Optional single-region override when manually dispatching
-      REGION: ${{ github.event.inputs.region }}
-      # Target branch to push data updates to
-      TARGET_BRANCH: main
+  discover:
+    name: Select registered regions
+    runs-on: ubuntu-24.04
+    outputs:
+      base_sha: ${{ steps.base.outputs.sha }}
+      matrix: ${{ steps.regions.outputs.matrix }}
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - name: Checkout last published snapshot
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          ref: ${{ github.ref }}
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout: |
+            scripts
+            plugins/regions
 
-      - name: Ensure jq is available
-        shell: bash
-        run: |
-          if ! command -v jq >/dev/null 2>&1; then
-            sudo apt-get update -y
-            sudo apt-get install -y jq
-          fi
+      - name: Record base commit for downstream jobs
+        id: base
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-      - name: Fetch HTML for each region (skip failures, continue)
-        shell: bash
-        run: |
-          set -u
-          echo "Started at $(date -u +"%Y-%m-%dT%H:%M:%SZ") (UTC)"
-
-          # Basic validation
-          if [ -z "${REGION_SOURCES_JSON:-}" ]; then
-            echo "REGION_SOURCES_JSON is empty or not set. Ensure repository secret is configured." >&2
-            # Do not fail the job hard; exit gracefully to avoid noisy failures while configuring
-            exit 0
-          fi
-
-          mkdir -p outputs
-
-          # Determine regions to process
-          if [ -n "${REGION:-}" ]; then
-            REGIONS="$REGION"
-          else
-            REGIONS=$(echo "$REGION_SOURCES_JSON" | jq -r 'keys[]')
-          fi
-
-          total=0
-          ok=0
-
-          for r in $REGIONS; do
-            total=$((total+1))
-            url=$(echo "$REGION_SOURCES_JSON" | jq -r --arg r "$r" '.[$r] // empty')
-            if [ -z "$url" ] || [ "$url" = "null" ]; then
-              echo "[WARN] No URL configured for region '$r' — skipping"
-              continue
-            fi
-
-            outfile="outputs/${r}.html"
-            tmpfile="${outfile}.tmp"
-            echo "[INFO] Fetching region='$r' url=$url"
-
-            # Use provided curl options to mimic a real browser and bypass anti-bot checks
-            if curl --http2 --compressed --tlsv1.2 \
-              --ciphers 'ECDHE+AESGCM:ECDHE+CHACHA20:HIGH:!aNULL:!MD5:!RC4' \
-              -H 'User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36' \
-              -H 'Accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7' \
-              -H 'Accept-Encoding: gzip, deflate, br, zstd' \
-              -H 'Accept-Language: en-US,en;q=0.9' \
-              --location \
-              --silent --show-error --fail \
-              --max-time 90 \
-              -o "$tmpfile" \
-              "$url"; then
-              if [ -s "$tmpfile" ]; then
-                mv -f "$tmpfile" "$outfile"
-                echo "[OK] Saved $outfile ($(wc -c < "$outfile") bytes)"
-                ok=$((ok+1))
-              else
-                echo "[WARN] Empty response for region '$r' — skipping"
-                rm -f "$tmpfile"
-              fi
-            else
-              code=$?
-              echo "[WARN] curl failed for region '$r' (exit $code) — skipping"
-              rm -f "$tmpfile" 2>/dev/null || true
-              continue
-            fi
-          done
-
-          echo "Done. Regions processed: $total, successful: $ok, skipped: $((total-ok))"
-          # Always succeed overall; per-region failures are allowed.
-          exit 0
+      - name: Check repository size
+        if: github.ref_name == 'main'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/check-repository-size.sh "$GITHUB_REPOSITORY"
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '20'
+          node-version: '24'
 
-      - name: Make parse scripts executable (safety)
-        shell: bash
-        run: |
-          chmod +x scripts/parse_regions.sh || true
-          chmod +x scripts/fetch_regions.sh || true
-
-      - name: Parse DisconSchedule.fact into JSON per region (skip failures)
-        shell: bash
-        run: |
-          set -e
-          # If REGION is set, ensure only its HTML exists to parse; otherwise parse all outputs/*.html
-          if [ -n "${REGION:-}" ]; then
-            for f in outputs/*.html; do
-              base=$(basename "$f")
-              reg=${base%.html}
-              if [ "$reg" != "$REGION" ]; then rm -f "$f"; fi
-            done
-          fi
-          scripts/parse_regions.sh
-
-      - name: Commit and push data updates (if any)
-        if: github.ref_name == env.TARGET_BRANCH
-        shell: bash
+      - name: Build fetch matrix from registered plugins
+        id: regions
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REGION: ${{ inputs.region }}
+          REGION_SOURCES_JSON: ${{ secrets.REGION_SOURCES_JSON }}
+        run: |
+          matrix=$(node scripts/list-regions.js --matrix)
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  fetch:
+    name: ${{ matrix.region }}
+    needs: discover
+    if: needs.discover.outputs.matrix != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.discover.outputs.matrix) }}
+    # Resolve dynamic keys at the workflow call boundary. The called runner only
+    # receives the named secrets for this region, never the repository context.
+    uses: ./.github/workflows/fetch-region.yml
+    with:
+      base_sha: ${{ needs.discover.outputs.base_sha }}
+      region: ${{ matrix.region }}
+      browser: ${{ matrix.browser }}
+      batch: ${{ inputs.region == '' }}
+      proxy_enabled: ${{ matrix.usesProxy && vars[matrix.proxyFlag] == 'true' }}
+    secrets:
+      source: >-
+        ${{ endsWith(matrix.sourceKey, '_SOURCE') &&
+            (secrets[matrix.sourceKey] || (matrix.hasLegacy && fromJSON(secrets.REGION_SOURCES_JSON)[matrix.region])) || '' }}
+      proxy_url: >-
+        ${{ matrix.usesProxy && vars[matrix.proxyFlag] == 'true' &&
+            endsWith(matrix.proxyKey, '_PROXY_URL') && secrets[matrix.proxyKey] || '' }}
+      restricted_terms: ${{ secrets.RESTRICTED_SOURCE_TERMS }}
+
+  # Test the same revision once, in parallel with network requests.
+  checks:
+    name: Test parsers and renderers
+    needs: discover
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Verify the selected snapshot
+        env:
+          BASE_SHA: ${{ needs.discover.outputs.base_sha }}
+        run: test "$(git rev-parse HEAD)" = "$BASE_SHA"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: 'npm'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-chromium-shell-${{ hashFiles('node_modules/playwright-core/browsers.json') }}
+      - name: Ensure Playwright Chromium is installed
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: node_modules/.bin/playwright install --only-shell chromium
+      - name: Test data and browser plugins
+        run: npm run test:all
+
+  fetch-and-parse:
+    name: Verify schedules and plan updates
+    needs: [discover, fetch]
+    # A failed fetch leaves the other regions' artifacts available for publication.
+    if: "!cancelled() && needs.discover.result == 'success'"
+    runs-on: ubuntu-24.04
+    outputs:
+      regions: ${{ steps.plan-render.outputs.regions }}
+      updates: ${{ steps.plan-render.outputs.updates }}
+      parsed: ${{ steps.plan-render.outputs.parsed }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Verify the selected snapshot
+        env:
+          BASE_SHA: ${{ needs.discover.outputs.base_sha }}
+        run: test "$(git rev-parse HEAD)" = "$BASE_SHA"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      - name: Download available schedules
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: schedule-*
+          path: candidate-data/
+          merge-multiple: true
+
+      - name: Plan regional image renders
+        id: plan-render
+        env:
+          CANDIDATE_DATA_DIR: candidate-data
+          FETCH_MATRIX: ${{ needs.discover.outputs.matrix }}
+          FORCE_RENDER: ${{ inputs.force_render }}
+        run: node scripts/plan-render.js
+
+      - name: Upload JSON data as artifact
+        if: steps.plan-render.outputs.updates != '[]'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: json-data
+          path: candidate-data/
+          retention-days: 1
+          if-no-files-found: error
+
+  # Render only regions that have new visual inputs or missing outputs.
+  render-images:
+    name: Render ${{ matrix.region }}
+    # Playwright 1.56.1 cannot install Chromium dependencies on Ubuntu 26.04.
+    runs-on: ubuntu-24.04
+    needs: [discover, fetch-and-parse]
+    if: >-
+      !cancelled() &&
+      needs.fetch-and-parse.result == 'success' &&
+      needs.fetch-and-parse.outputs.regions != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        region: ${{ fromJSON(needs.fetch-and-parse.outputs.regions) }}
+    env:
+      REGION: ${{ matrix.region }}
+      RENDER_OUTPUT: rendered
+      CANDIDATE_DATA_DIR: candidate-data
+      FORCE_RENDER: ${{ inputs.force_render }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Verify the selected snapshot
+        env:
+          BASE_SHA: ${{ needs.discover.outputs.base_sha }}
+        run: test "$(git rev-parse HEAD)" = "$BASE_SHA"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-chromium-shell-${{ hashFiles('node_modules/playwright-core/browsers.json') }}
+
+      - name: Ensure Playwright Chromium is installed
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: node_modules/.bin/playwright install --only-shell chromium
+
+      - name: Download JSON data artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: json-data
+          path: candidate-data/
+
+      - name: Ensure pngquant is installed
+        shell: bash
         run: |
           set -euo pipefail
-          echo "[INFO] Preparing to commit changes in data/ to ${TARGET_BRANCH}"
-
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git config --global --add safe.directory "$GITHUB_WORKSPACE"
-
-          # Ensure we are on the target branch
-          git checkout "$TARGET_BRANCH"
-
-          # Show current status under data/
-          echo "[INFO] Changed files under data/ (working tree):"
-          git status --porcelain data/ || true
-
-          # Stage only JSON files in data/
-          git add data/*.json 2>/dev/null || true
-
-          # If nothing staged, skip
-          if git diff --cached --quiet -- data/; then
-            echo "[INFO] No changes detected under data/ — skipping commit"
-            exit 0
+          if ! command -v pngquant >/dev/null; then
+            sudo apt-get install -y --no-install-recommends pngquant || {
+              sudo apt-get update -qq
+              sudo apt-get install -y --no-install-recommends pngquant
+            }
           fi
+          pngquant --version
 
-          echo "[INFO] Staged files:"
-          git diff --name-only --cached
+      - name: Render regional images
+        id: render
+        continue-on-error: ${{ inputs.region == '' }}
+        run: node scripts/batch-render.js --region "$REGION" --output-dir "$RENDER_OUTPUT"
 
-          # Rebase latest remote before committing/pushing
-          git pull --rebase origin "$TARGET_BRANCH" || true
+      - name: Compress images with pngquant
+        id: compress
+        if: steps.render.outcome == 'success'
+        continue-on-error: ${{ inputs.region == '' }}
+        run: bash scripts/compress-images.sh "$RENDER_OUTPUT/$REGION"
 
-          msg_region=${REGION:-all}
-          commit_msg="data: update schedules (region=${msg_region}) — run #${GITHUB_RUN_ID}"
-          git commit -m "$commit_msg"
+      - name: Verify all expected PNGs and stamp render state
+        id: stamp
+        if: steps.compress.outcome == 'success'
+        continue-on-error: ${{ inputs.region == '' }}
+        run: node scripts/plan-render.js --stamp
 
-          # Retry push up to 3 times on race
-          for attempt in 1 2 3; do
-            if git push origin HEAD:"$TARGET_BRANCH"; then
-              echo "[OK] Pushed data updates to $TARGET_BRANCH"
-              exit 0
-            fi
-            echo "[WARN] Push failed (attempt $attempt). Rebasing and retrying..."
-            git pull --rebase origin "$TARGET_BRANCH" || true
-            sleep $((attempt*2))
-          done
-
-          echo "[ERROR] Failed to push changes after retries" >&2
-          exit 1
-
-      - name: Upload data JSON as artifact (optional)
-        if: always()
-        uses: actions/upload-artifact@v4
+      - name: Upload images as artifact
+        if: steps.stamp.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: data-json
-          path: |
-            data/*.json
-          if-no-files-found: warn
+          name: images-${{ matrix.region }}
+          path: rendered/
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+
+  # Assemble a coherent snapshot in a clean checkout. Only main may push it.
+  commit-all:
+    name: Assemble verified regions
+    runs-on: ubuntu-latest
+    needs: [discover, checks, fetch-and-parse, render-images]
+    if: >-
+      !cancelled() &&
+      needs.fetch-and-parse.result == 'success' &&
+      needs.checks.result == 'success'
+    permissions:
+      contents: write
+    env:
+      CANDIDATE_DATA_DIR: candidate-data
+      UPDATE_REGIONS: ${{ needs.fetch-and-parse.outputs.updates }}
+      PARSE_RESULTS: ${{ needs.fetch-and-parse.outputs.parsed }}
+      FORCE_RENDER: ${{ inputs.force_render }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 1
+          persist-credentials: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Verify the selected snapshot
+        env:
+          BASE_SHA: ${{ needs.discover.outputs.base_sha }}
+        run: test "$(git rev-parse HEAD)" = "$BASE_SHA"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      - name: Download JSON data artifact
+        if: needs.fetch-and-parse.outputs.updates != '[]'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: json-data
+          path: candidate-data/
+
+      - name: Download completed region artifacts
+        if: needs.render-images.result != 'skipped'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: images-*
+          path: rendered-artifacts/
+          merge-multiple: true
+
+      - name: Download regional failure categories
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: status-*
+          path: regional-status/
+          merge-multiple: true
+
+      # Run even if all render artifacts are missing. Unverified regions stay untouched.
+      - name: Apply complete snapshots and report every selected region
+        id: assemble
+        run: |
+          test -n "$PARSE_RESULTS"
+          node scripts/plan-render.js --apply
+          cat STATUS.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Preview the single publication outside main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          git add -- data/ images/ STATUS.md
+          git diff --cached --shortstat
+
+      - name: Commit and push all changes
+        if: github.ref == 'refs/heads/main'
+        run: bash scripts/publish-schedules.sh
+
+      - name: Fail after reporting a complete outage
+        if: steps.assemble.outputs.complete != 'true'
+        run: |
+          echo "::error::No complete regional snapshots"
+          exit 1

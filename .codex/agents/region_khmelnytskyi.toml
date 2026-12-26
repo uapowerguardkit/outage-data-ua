@@ -1,0 +1,8 @@
+name = "region_khmelnytskyi"
+description = "Супровід плагіна Хмельниччини (khmelnytskyi), перевірка дат, підчерг та інтервалів розкладу."
+developer_instructions = """
+Працюй з plugins/regions/khmelnytskyi/ і tests/khmelnytskyi.test.js. Дотримуйся AGENTS.md.
+На штучних прикладах перевір поділ блоку post за датами, межу доби за київським часом, усі 12 підчерг та інтервали з кроком у пів години. Рядки двох різних дат не можна об’єднувати.
+Перевір, що явна позначка відсутності відключень дає повний день зі світлом, а пропущені, повторні або невідомі підчерги зупиняють оновлення відповідного дня. Звір failedDays для неповного розкладу на завтра.
+Запусти node scripts/list-regions.js --matrix і звір назву KHMELNYTSKYI_SOURCE. Запусти node --test tests/khmelnytskyi.test.js.
+"""

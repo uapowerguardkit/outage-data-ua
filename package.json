@@ -1,0 +1,52 @@
+{
+  "name": "outage-data-ua",
+  "version": "1.0.0",
+  "description": "Публічне сховище та інструменти для автоматичного збирання, парсингу, візуалізації (HTML) і генерації PNG‑зображень розкладів планових/аварійних відключень електроенергії в Україні.",
+  "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/uapowerguardkit/outage-data-ua.git"
+  },
+  "homepage": "https://github.com/uapowerguardkit/outage-data-ua",
+  "bugs": {
+    "url": "https://github.com/uapowerguardkit/outage-data-ua/issues"
+  },
+  "author": "Alexander Tartmin <alexander@tartmin.name> (https://github.com/Baskerville42)",
+  "contributors": [
+    {
+      "name": "ABovsh",
+      "url": "https://github.com/ABovsh"
+    },
+    {
+      "name": "Kolya Raketa",
+      "url": "https://github.com/kolyaraketa"
+    },
+    {
+      "name": "vprokopovich",
+      "url": "https://github.com/vprokopovich"
+    }
+  ],
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "test:all": "node --test tests/*.test.js tests/render/*.test.js",
+    "test:render": "node --test tests/render/*.test.js",
+    "fetch": "node scripts/fetch-regions.js",
+    "parse": "node scripts/batch-parse.js",
+    "render": "node scripts/batch-render.js"
+  },
+  "keywords": [],
+  "devDependencies": {
+    "@fontsource-variable/onest": "5.3.2",
+    "playwright": "^1.66.1"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "htmlparser2": "12.0.0",
+    "json5": "2.2.3",
+    "pngjs": "7.0.0"
+  },
+  "type": "module"
+}

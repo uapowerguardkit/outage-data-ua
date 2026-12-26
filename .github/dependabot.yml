@@ -1,0 +1,18 @@
+version: 2
+
+# Check every calendar day in UTC. Dependabot's "daily" interval skips weekends.
+# Keep one dependency per PR so each update gets its own compatibility checks.
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "cron"
+      cronjob: "17 4 * * *"
+    open-pull-requests-limit: 10
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "cron"
+      cronjob: "37 4 * * *"
+    open-pull-requests-limit: 10

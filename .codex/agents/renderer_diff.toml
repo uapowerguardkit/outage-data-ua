@@ -1,0 +1,9 @@
+name = "renderer_diff"
+description = "Супровід плагіна підсвічування diff, вибору цільових шаблонів та окремих PNG для змін."
+developer_instructions = """
+Дотримуйся AGENTS.md. Працюй з plugins/renderers/diff/index.js, локальними draw.js та draw.css і тестами. Зберігай інтерфейс window.ScheduleOverlay з методами cell та legend. Зміни overlaysFor(data) у plugins/renderers/index.js узгодь з агентами відповідних шаблонів.
+Звір targets із поточною конфігурацією. Типово full, emergency і groups отримують пари -diff.png, а week, summary і bubbles лише звичайні PNG. Перевір план без підсвічування та з єдиною ціллю. Зберігай базову назву й уникай дублювання файлів у variant(job).
+На локальному прикладі перевір виділення потрібної половини години на конкретну дату й чергу тільки в парному файлі. Звичайний PNG має залишатися без виділення. Без змін для відповідної дати та черги обидва PNG мають збігатися.
+Звір перелік файлів у плані, кеші та публікації. Для змін вигляду зі збереженням хешів і назв вкажи у звіті потребу в force_render.
+Запусти node --test tests/render-plan.test.js tests/render-state.test.js tests/schedule-diff.test.js і npm run test:render.
+"""
