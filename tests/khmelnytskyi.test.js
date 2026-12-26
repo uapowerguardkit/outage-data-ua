@@ -29,6 +29,36 @@ test('region khmelnytskyi uses Kyiv dates, half hours and explicit uninterrupted
   }
 });
 
+test('region khmelnytskyi accepts both explicit no-outage phrases without inferring missing queues', () => {
+  const mixedRows = rows.map((row, i) => i < 5
+    ? row.replace('без відключень', ranges)
+    : row.replace('без відключень', i % 2 ? 'вимкнень немає' : 'ВИМКНЕНЬ НЕМАЄ'));
+  const current = notice('01.02.2026', mixedRows);
+  const { fact, failedDays } = parse(notice('30.01.2026', rows.slice(0, 7)) + current + notice('02.02.2026', mixedRows));
+  assert.deepEqual(Object.keys(fact.data), [today, tomorrow]);
+  assert.deepEqual(failedDays, []);
+  for (const day of Object.values(fact.data)) {
+    assert.equal(Object.keys(day).length, 12);
+    for (let i = 0; i < 12; i++) {
+      const group = `GPV${Math.floor(i / 2) + 1}.${i % 2 + 1}`;
+      const expected = Array(24).fill('yes');
+      if (i < 5) {
+        expected[0] = 'first';
+        expected[9] = 'second';
+        expected[10] = 'first';
+        expected[23] = 'second';
+      }
+      assert.deepEqual(Object.values(day[group]), expected);
+    }
+  }
+
+  assert.throws(() => parse(notice('01.02.2026', mixedRows.slice(0, -1))), /complete dated schedule/);
+  assert.throws(() => parse(notice('01.02.2026', [...mixedRows.slice(0, -1), mixedRows[5]])), /duplicate queue/);
+  const qualifiedRows = mixedRows.map((row, i) =>
+    i === 5 ? row.replace('вимкнень немає', 'вимкнень немає до 12:00') : row);
+  assert.throws(() => parse(notice('01.02.2026', qualifiedRows)), /Invalid outage interval/);
+});
+
 test('region khmelnytskyi keeps yesterday-only notices separate from today across a month boundary', () => {
   const { fact, preset } = parse(notice('31.01.2026', rows.slice(0, 7)));
   assert.equal(String(fact.today), today);

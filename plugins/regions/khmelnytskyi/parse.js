@@ -35,7 +35,7 @@ function parseDay(sections, schedule, historical = false) {
     if (!match || Object.hasOwn(queues, match[1])) throw new Error('Invalid or duplicate queue');
     const [, group, value] = match;
     const ranges = value.replace(/\.$/, '').trim();
-    const intervals = /^без відключень$/iu.test(ranges) ? [] : ranges.split(/\s*[;,]\s*/).map(range => {
+    const intervals = /^(?:без відключень|вимкнень немає)$/iu.test(ranges) ? [] : ranges.split(/\s*[;,]\s*/).map(range => {
       const time = /^(\d{1,2}:\d{2})\s*[-–—]\s*(\d{1,2}:\d{2})$/.exec(range);
       if (!time) throw new Error('Invalid outage interval');
       return time.slice(1);
