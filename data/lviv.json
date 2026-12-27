@@ -1,10 +1,10 @@
 {
   "regionId": "lviv",
-  "lastUpdated": "2026-12-26T22:01:15.152Z",
+  "lastUpdated": "2026-12-27T22:01:25.544Z",
   "fact": {
     "data": {},
     "update": null,
-    "today": 1798322400
+    "today": 1798408800
   },
   "preset": {
     "days": {
@@ -288,12 +288,12 @@
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-26T22:01:15.152Z",
-    "attempt": 13
+    "at": "2026-12-27T22:01:25.544Z",
+    "attempt": 14
   },
   "meta": {
     "schemaVersion": "1.0.0",
-    "contentHash": "c37b871c35f0b09269a5ca9e63c329747fc7bfdd674b3b3848bb9150041899c1",
+    "contentHash": "e3555f5e6b327384bc71213e9155a2f0f0778f57441c26d7e060a7ef33fce678",
     "attentionHash": null
   },
   "regionAffiliation": "Львівська область"

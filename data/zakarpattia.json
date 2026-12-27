@@ -1,10 +1,10 @@
 {
   "regionId": "zakarpattia",
-  "lastUpdated": "2026-12-26T22:01:13.824Z",
+  "lastUpdated": "2026-12-27T22:01:12.343Z",
   "fact": {
     "data": {},
     "update": null,
-    "today": 1798322400
+    "today": 1798408800
   },
   "preset": {
     "days": {
@@ -288,12 +288,12 @@
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-26T22:01:13.824Z",
-    "attempt": 7
+    "at": "2026-12-27T22:01:12.343Z",
+    "attempt": 8
   },
   "meta": {
     "schemaVersion": "1.0.0",
-    "contentHash": "c37b871c35f0b09269a5ca9e63c329747fc7bfdd674b3b3848bb9150041899c1",
+    "contentHash": "e3555f5e6b327384bc71213e9155a2f0f0778f57441c26d7e060a7ef33fce678",
     "attentionHash": null
   },
   "regionAffiliation": "Закарпатська область"
