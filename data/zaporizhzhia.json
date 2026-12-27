@@ -1,6 +1,6 @@
 {
   "regionId": "zaporizhzhia",
-  "lastUpdated": "2026-12-27T09:01:16.232Z",
+  "lastUpdated": "2026-12-27T10:01:20.045Z",
   "fact": {
     "data": {
       "1798322400": {
@@ -174,8 +174,8 @@
           "11": "yes",
           "12": "yes",
           "13": "yes",
-          "14": "no",
-          "15": "no",
+          "14": "yes",
+          "15": "second",
           "16": "no",
           "17": "no",
           "18": "yes",
@@ -200,8 +200,8 @@
           "11": "yes",
           "12": "yes",
           "13": "yes",
-          "14": "no",
-          "15": "no",
+          "14": "yes",
+          "15": "second",
           "16": "no",
           "17": "no",
           "18": "yes",
@@ -603,12 +603,12 @@
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-27T09:01:16.232Z",
-    "attempt": 64
+    "at": "2026-12-27T10:01:20.045Z",
+    "attempt": 65
   },
   "meta": {
     "schemaVersion": "1.0.0",
-    "contentHash": "09ace32318b90cef1ce7e47bfabd93021502fdd3bdf1613ca7a762caa2082718",
+    "contentHash": "e6790d65153f3270e668a9d39684e2d063a57bdbe22b5bf50343201dd9c00b09",
     "attentionHash": null
   },
   "regionAffiliation": "Запорізька область"
