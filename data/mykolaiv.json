@@ -1,6 +1,6 @@
 {
   "regionId": "mykolaiv",
-  "lastUpdated": "2026-12-28T15:51:00.901Z",
+  "lastUpdated": "2026-12-28T16:35:45.145Z",
   "fact": {
     "data": {
       "1798408800": {
@@ -27,8 +27,8 @@
           "20": "yes",
           "21": "maybe",
           "22": "maybe",
-          "23": "second",
-          "24": "first"
+          "23": "maybe",
+          "24": "maybe"
         },
         "GPV1.2": {
           "1": "yes",
@@ -53,8 +53,8 @@
           "20": "yes",
           "21": "maybe",
           "22": "maybe",
-          "23": "second",
-          "24": "first"
+          "23": "maybe",
+          "24": "maybe"
         },
         "GPV2.1": {
           "1": "yes",
@@ -77,8 +77,8 @@
           "18": "maybe",
           "19": "yes",
           "20": "yes",
-          "21": "second",
-          "22": "first",
+          "21": "maybe",
+          "22": "maybe",
           "23": "maybe",
           "24": "maybe"
         },
@@ -206,7 +206,7 @@
           "17": "maybe",
           "18": "maybe",
           "19": "second",
-          "20": "first",
+          "20": "maybe",
           "21": "yes",
           "22": "yes",
           "23": "maybe",
@@ -258,7 +258,7 @@
           "17": "yes",
           "18": "yes",
           "19": "second",
-          "20": "first",
+          "20": "maybe",
           "21": "maybe",
           "22": "maybe",
           "23": "yes",
@@ -311,8 +311,8 @@
           "18": "yes",
           "19": "maybe",
           "20": "maybe",
-          "21": "second",
-          "22": "first",
+          "21": "maybe",
+          "22": "maybe",
           "23": "yes",
           "24": "yes"
         }
@@ -603,12 +603,12 @@
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-28T15:51:00.901Z",
-    "attempt": 44
+    "at": "2026-12-28T16:35:45.145Z",
+    "attempt": 45
   },
   "meta": {
     "schemaVersion": "1.0.0",
-    "contentHash": "aebf4b1a42304ccfa41a59c626a88a114824b188aea37db750feffe39a66789c",
+    "contentHash": "33d0f63368a3de95874527a0e5ed58aab433d745c2b8a5e8fa1810403d8244a1",
     "attentionHash": null
   },
   "regionAffiliation": "Миколаївська область"
