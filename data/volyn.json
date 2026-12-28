@@ -1,6 +1,6 @@
 {
   "regionId": "volyn",
-  "lastUpdated": "2026-12-28T13:05:48.266Z",
+  "lastUpdated": "2026-12-28T13:50:58.057Z",
   "fact": {
     "data": {
       "1798408800": {
@@ -21,7 +21,7 @@
           "14": "yes",
           "15": "yes",
           "16": "yes",
-          "17": "no",
+          "17": "yes",
           "18": "no",
           "19": "first",
           "20": "yes",
@@ -47,7 +47,7 @@
           "14": "yes",
           "15": "yes",
           "16": "yes",
-          "17": "no",
+          "17": "yes",
           "18": "no",
           "19": "first",
           "20": "yes",
@@ -73,7 +73,7 @@
           "14": "yes",
           "15": "yes",
           "16": "yes",
-          "17": "no",
+          "17": "yes",
           "18": "no",
           "19": "first",
           "20": "yes",
@@ -99,7 +99,7 @@
           "14": "yes",
           "15": "yes",
           "16": "yes",
-          "17": "no",
+          "17": "yes",
           "18": "no",
           "19": "first",
           "20": "yes",
@@ -125,7 +125,7 @@
           "14": "yes",
           "15": "yes",
           "16": "yes",
-          "17": "no",
+          "17": "yes",
           "18": "no",
           "19": "first",
           "20": "yes",
@@ -151,7 +151,7 @@
           "14": "yes",
           "15": "yes",
           "16": "yes",
-          "17": "no",
+          "17": "yes",
           "18": "no",
           "19": "first",
           "20": "yes",
@@ -318,7 +318,7 @@
         }
       }
     },
-    "update": "28.12.2026 15:02",
+    "update": "28.12.2026 15:49",
     "today": 1798408800
   },
   "preset": {
@@ -595,7 +595,7 @@
         "7": {}
       }
     },
-    "updateFact": "28.12.2026 15:02"
+    "updateFact": "28.12.2026 15:49"
   },
   "attention": null,
   "lastUpdateStatus": {
@@ -603,12 +603,12 @@
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-28T13:05:48.266Z",
-    "attempt": 35
+    "at": "2026-12-28T13:50:58.057Z",
+    "attempt": 36
   },
   "meta": {
     "schemaVersion": "1.0.0",
-    "contentHash": "4fafcd028173f143a5dc830de928c487c828c68242b67a2b2f42f5ffbd7619ca",
+    "contentHash": "19adca5be7dde43c9de119553284c2a8a55069ac24b1e9e9b91f8a6f89de047b",
     "attentionHash": null
   },
   "regionAffiliation": "Волинська область"
