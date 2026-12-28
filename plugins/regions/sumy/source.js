@@ -93,21 +93,21 @@ export async function fetchSchedule({ url, request }, now = Date.now()) {
   const latest = new Map();
   const seen = new Set();
   const target = new URL(url);
-  let previous;
   for (let page = 1; page <= 3; page++) {
     if (page > 1) target.searchParams.set('page', String(page));
     const { status, body } = await request(target.href, { fallback: 'proxy' });
     if (status !== 200) throw new Error('Announcement list unavailable');
     const { data, stream, totalPages } = pageData(body, page);
     for (const row of data) {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(row.date) || previous < row.date || seen.has(row.id)) {
-        throw new Error('Inconsistent announcement order');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(row.date) || !Number.isSafeInteger(row.id) || seen.has(row.id)) {
+        throw new Error('Invalid or duplicate announcement');
       }
       seen.add(row.id);
-      previous = row.date;
       collect(latest, row, stream, dates);
     }
-    if (page === totalPages || previous < yesterday) break;
+    // A pinned archive entry can precede newer revisions, even on page one.
+    // Only a whole page outside the publication window ends the search early.
+    if (page === totalPages || data.every(row => row.date < yesterday)) break;
     if (page === 3) throw new Error('Incomplete announcement history');
   }
 

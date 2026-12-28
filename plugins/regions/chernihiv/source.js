@@ -25,7 +25,9 @@ function edition(text) {
   // A correction can omit the name of the schedule entirely.
   if (!named && !((cancelled || partial || correction) && /відключ|знеструм|черг|розклад/iu.test(text))) return;
   if (!named || cancelled || partial || text.match(/\d+/g)?.length !== 1) return 'incomplete';
-  return /діятиме|перевірте свій/iu.test(text) ? 'full' : 'incomplete';
+  const revised = /зміни\s+(?:у|в|до)\s+(?:розклад|графік)[уіа]?\s+погодинних\s+відключень/iu.test(text)
+    && /\(ГПВ\)\s+на\s+\d{1,2}\s+[а-яіїєґ]+/iu.test(text);
+  return revised || /діятиме|перевірте свій/iu.test(text) ? 'full' : 'incomplete';
 }
 
 async function announcements(html, dates, now) {
