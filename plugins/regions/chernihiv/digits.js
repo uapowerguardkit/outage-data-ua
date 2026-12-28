@@ -39,12 +39,14 @@ export function rows(pixels, left, right, top, bottom, threshold = 55) {
 
 const styles = {
   date: { threshold: 72, background: 200, contrast: 140, size: 24, maxWidth: 15, format: '##.##.####' },
-  queue: { threshold: 235, background: 190, contrast: -60, size: 18, maxWidth: 9, format: '#.#' },
-  time: { threshold: 55, background: 200, contrast: 200, size: 15, maxWidth: 8, format: '##:##-##:##' },
+  queue: { threshold: 235, retries: [230, 225], background: 190, contrast: -60, size: 18, maxWidth: 9, format: '#.#' },
+  time: { threshold: 55, retries: [45, 35, 25, 20], background: 200, contrast: 200, size: 15, maxWidth: 8, format: '##:##-##:##' },
 };
 
+class SegmentationError extends Error {}
+
 function digit(pixels, x, y, w, h, style) {
-  if (Math.abs(h - style.size) > 1 || w < h * 0.19 || w > style.maxWidth) throw new Error('Invalid schedule digit size');
+  if (Math.abs(h - style.size) > 1 || w < h * 0.19 || w > style.maxWidth) throw new SegmentationError('Invalid schedule digit size');
   // Integrate fractional pixels instead of rounding the edges of the small glyphs.
   const cells = Array(45).fill(0);
   for (let dy = 0; dy < h * 9; dy++) {
@@ -57,7 +59,7 @@ function digit(pixels, x, y, w, h, style) {
   const [best, next] = digits.map((profile, value) => ({
     value, error: profile.reduce((sum, expected, i) => sum + (expected - cells[i]) ** 2, 0) / cells.length,
   })).sort((a, b) => a.error - b.error);
-  if (best.error > 0.08 || next.error - best.error < 0.004) throw new Error('Ambiguous schedule digit');
+  if (best.error > 0.08 || next.error - best.error < 0.004) throw new SegmentationError('Ambiguous schedule digit');
 
   // Distinguish 8 from 9 using both the lower-left loop and the
   // position of the crossbar between the two vertical strokes.
@@ -72,16 +74,15 @@ function digit(pixels, x, y, w, h, style) {
   return String(best.value);
 }
 
-export function readLine(pixels, left, right, top, bottom, kind) {
-  const style = styles[kind];
+function segment(pixels, left, right, top, bottom, style, threshold) {
   const ink = (x, y) => style.contrast > 0
-    ? pixels[y * width + x] < style.threshold
-    : pixels[y * width + x] > style.threshold;
+    ? pixels[y * width + x] < threshold
+    : pixels[y * width + x] > threshold;
   const columns = bands(left, right, x => {
     for (let y = top; y < bottom; y++) if (ink(x, y)) return true;
     return false;
   });
-  if (columns.length !== style.format.length) throw new Error('Incomplete schedule line');
+  if (columns.length !== style.format.length) throw new SegmentationError('Incomplete schedule line');
   return columns.map(([x, end], i) => {
     const strokes = bands(top, bottom, y => {
       for (let j = x; j < end; j++) if (ink(j, y)) return true;
@@ -98,4 +99,27 @@ export function readLine(pixels, left, right, top, bottom, kind) {
     if (expected !== '#') throw new Error('Invalid schedule separator');
     return digit(pixels, x, y, w, h, style);
   }).join('');
+}
+
+export function readLine(pixels, left, right, top, bottom, kind) {
+  const style = styles[kind];
+  const read = threshold => segment(pixels, left, right, top, bottom, style, threshold);
+  try {
+    return read(style.threshold);
+  } catch (error) {
+    if (!style.retries || !(error instanceof SegmentationError)) throw error;
+    // JPEG halos can join adjacent digits or add a column to a narrow stroke.
+    // Change only the segmentation. Score the original pixels with the same
+    // profiles, confidence margins and lower-loop checks on every pass.
+    const readings = [];
+    for (const threshold of style.retries) {
+      try {
+        readings.push(read(threshold));
+      } catch (failure) {
+        if (!(failure instanceof SegmentationError)) throw failure;
+      }
+    }
+    if (readings.length < 2 || new Set(readings).size !== 1) throw error;
+    return readings[0];
+  }
 }

@@ -195,3 +195,26 @@ test('region sumy searches through the previous publication day before declaring
   assert.deepEqual(failedDays, []);
   assert.equal(fact.update, '31.01.2026 18:00');
 });
+
+test('region sumy scans past an older announcement and compares revisions across pages', async () => {
+  const older = { ...post(2, '07'), date: '2026-01-29', createdAt: '2026-01-29T07:00:00Z' };
+  const responses = new Map([
+    [url, page([post(4, '08', 'early.png'), older, post(5, '10', 'later.png')], 1, 5)],
+    [url + '?page=2', page([post(6, '11'), { ...older, id: 3 }], 2, 5)],
+    [url + '?page=3', page([{ ...older, id: 1 }], 3, 5)],
+    [new URL('/table.png', url).href, sample()],
+  ]);
+  const calls = [];
+  const request = async target => {
+    calls.push(target);
+    return { status: 200, body: responses.get(target) };
+  };
+  const { html } = await region.fetch({ url, request }, now);
+  assert.deepEqual(calls, [...responses.keys()]);
+  assert.equal(region.parse(html, schedule, now).fact.update, '01.02.2026 13:00');
+
+  responses.set(url + '?page=3', page([older], 3, 5));
+  await assert.rejects(region.fetch({ url, request }, now), /Invalid or duplicate/);
+  responses.set(url + '?page=3', page([post(7, '12')], 3, 5));
+  await assert.rejects(region.fetch({ url, request }, now), /Incomplete announcement history/);
+});

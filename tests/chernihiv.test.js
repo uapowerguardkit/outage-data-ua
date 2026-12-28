@@ -260,3 +260,47 @@ test('region chernihiv distinguishes a partial announcement for tomorrow from an
   assert.equal(fact.update, '21.12.2026 11:30');
   assert.equal(archive.calls.length, 2);
 });
+
+test('region chernihiv accepts a revised daily table while partial corrections still block it', async () => {
+  const revision = 'Зміни до розкладу погодинних відключень (ГПВ) на 21 грудня';
+  const posts = [
+    post('09', undefined, photo.replace('sample', 'old')),
+    post('10', revision + '. З 07:00 до 10:00 відключається черга 1/1.'),
+    post('11', revision),
+  ];
+  const archive = feed(posts);
+  const { html } = await archive.fetch();
+  assert.equal(region.parse(html, schedule, now).fact.update, '21.12.2026 13:30');
+  assert.deepEqual(archive.calls, [[url, undefined], [photo, { encoding: 'base64' }]]);
+  for (const suffix of ['. З 09:30 зміни.', '. ГПВ скасовано.', '. Зміни для черги 3/1.']) {
+    const incomplete = feed([...posts, post('12', revision + suffix)]);
+    await assert.rejects(incomplete.fetch(), /complete schedule/);
+    assert.deepEqual(incomplete.calls, [[url, undefined]]);
+  }
+});
+
+test('region chernihiv needs two consistent readings to separate touching time digits', () => {
+  const read = shade => {
+    const pixels = Buffer.from(sample({ times: ['07:00-12:00'] }), 'base64');
+    // Join the first two digits with a faint horizontal stroke.
+    pixels.fill(shade, 268 * 471 + 49, 268 * 471 + 51);
+    return region.parse(JSON.stringify({ [today]: record(pixels.toString('base64')) }), schedule, now);
+  };
+  assert.deepEqual(read(48).fact, parse({ times: ['07:00-12:00'] }).fact);
+  assert.throws(() => read(22), /Incomplete schedule line/);
+  assert.throws(() => read(0), /Incomplete schedule line/);
+});
+
+test('region chernihiv recovers a faint queue label only when the full label is confirmed', () => {
+  const read = shade => {
+    const pixels = Buffer.from(sample(), 'base64');
+    for (let y = 204; y < 206; y++) {
+      for (let x = 64; x < 69; x++) {
+        if (pixels[y * 471 + x] === 250) pixels[y * 471 + x] = shade;
+      }
+    }
+    return region.parse(JSON.stringify({ [today]: record(pixels.toString('base64')) }), schedule, now);
+  };
+  assert.deepEqual(read(233).fact, parse().fact);
+  assert.throws(() => read(227), /Invalid schedule digit size/);
+});
