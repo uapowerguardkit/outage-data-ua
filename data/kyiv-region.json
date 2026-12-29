@@ -1,6 +1,6 @@
 {
   "regionId": "kyiv-region",
-  "lastUpdated": "2026-12-29T07:01:18.100Z",
+  "lastUpdated": "2026-12-29T07:05:50.600Z",
   "fact": {
     "data": {
       "1798495200": {
@@ -236,7 +236,7 @@
           "21": "first",
           "22": "yes",
           "23": "yes",
-          "24": "second"
+          "24": "no"
         },
         "GPV5.2": {
           "1": "no",
@@ -262,7 +262,7 @@
           "21": "first",
           "22": "yes",
           "23": "yes",
-          "24": "second"
+          "24": "no"
         },
         "GPV6.1": {
           "1": "yes",
@@ -288,7 +288,7 @@
           "21": "no",
           "22": "no",
           "23": "yes",
-          "24": "no"
+          "24": "second"
         },
         "GPV6.2": {
           "1": "yes",
@@ -314,11 +314,11 @@
           "21": "no",
           "22": "no",
           "23": "yes",
-          "24": "no"
+          "24": "second"
         }
       }
     },
-    "update": "29.12.2026 08:55",
+    "update": "29.12.2026 08:59",
     "today": 1798495200
   },
   "preset": {
@@ -2695,7 +2695,7 @@
         }
       }
     },
-    "updateFact": "29.12.2026 08:55"
+    "updateFact": "29.12.2026 08:59"
   },
   "attention": {
     "text": "Ми проводимо технічні роботи, деякі сервіси тимчасово недоступні. Повідомляйте про відсутність світла в чат-боті Viber або Telegram"
@@ -2705,12 +2705,12 @@
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-29T07:01:18.100Z",
-    "attempt": 64475
+    "at": "2026-12-29T07:05:50.600Z",
+    "attempt": 64476
   },
   "meta": {
     "schemaVersion": "1.0.0",
-    "contentHash": "033c0f73f56ce8421083a4fedf6d55c69465fa47850ee76a988a067cf968bb4b",
+    "contentHash": "c6ce5e0a1c3cd021afb695ce0d95ab86b69774390e5b1cee02471eb8a27fa731",
     "attentionHash": "28467b66624af88f197c634e6d3e6c43c8438f290e0c5fcba88e5fa8155960d9"
   },
   "regionAffiliation": "Київська обл."
