@@ -1,6 +1,6 @@
 {
   "regionId": "ternopil",
-  "lastUpdated": "2026-12-29T09:51:13.302Z",
+  "lastUpdated": "2026-12-29T10:46:12.616Z",
   "fact": {
     "data": {
       "1798495200": {
@@ -318,7 +318,7 @@
         }
       }
     },
-    "update": "29.12.2026 11:45",
+    "update": "29.12.2026 12:44",
     "today": 1798495200
   },
   "preset": {
@@ -595,7 +595,7 @@
         "7": {}
       }
     },
-    "updateFact": "29.12.2026 11:45"
+    "updateFact": "29.12.2026 12:44"
   },
   "attention": null,
   "lastUpdateStatus": {
@@ -603,12 +603,12 @@
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-29T09:51:13.302Z",
-    "attempt": 29
+    "at": "2026-12-29T10:46:12.616Z",
+    "attempt": 30
   },
   "meta": {
     "schemaVersion": "1.0.0",
-    "contentHash": "741bdec56b3d613287a93fa5178f0bd4bcca231a513a4d72b3e0e2ce2affda7c",
+    "contentHash": "bb5f4d7cf0f1c62a97a08e3c8701b61d9aa018e00ba6bcd94879c5f0457fac5b",
     "attentionHash": null
   },
   "regionAffiliation": "Тернопільська область"
