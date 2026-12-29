@@ -1,6 +1,6 @@
 {
   "regionId": "volyn",
-  "lastUpdated": "2026-12-29T09:55:41.153Z",
+  "lastUpdated": "2026-12-29T11:31:05.734Z",
   "fact": {
     "data": {
       "1798495200": {
@@ -123,8 +123,8 @@
           "12": "yes",
           "13": "yes",
           "14": "yes",
-          "15": "no",
-          "16": "first",
+          "15": "yes",
+          "16": "yes",
           "17": "yes",
           "18": "yes",
           "19": "yes",
@@ -149,8 +149,8 @@
           "12": "yes",
           "13": "yes",
           "14": "yes",
-          "15": "no",
-          "16": "first",
+          "15": "yes",
+          "16": "yes",
           "17": "yes",
           "18": "yes",
           "19": "yes",
@@ -175,8 +175,8 @@
           "12": "yes",
           "13": "yes",
           "14": "yes",
-          "15": "no",
-          "16": "first",
+          "15": "yes",
+          "16": "yes",
           "17": "yes",
           "18": "yes",
           "19": "yes",
@@ -201,8 +201,8 @@
           "12": "yes",
           "13": "yes",
           "14": "yes",
-          "15": "no",
-          "16": "first",
+          "15": "yes",
+          "16": "yes",
           "17": "yes",
           "18": "yes",
           "19": "yes",
@@ -318,7 +318,7 @@
         }
       }
     },
-    "update": "29.12.2026 11:51",
+    "update": "29.12.2026 13:28",
     "today": 1798495200
   },
   "preset": {
@@ -595,7 +595,7 @@
         "7": {}
       }
     },
-    "updateFact": "29.12.2026 11:51"
+    "updateFact": "29.12.2026 13:28"
   },
   "attention": null,
   "lastUpdateStatus": {
@@ -603,12 +603,12 @@
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-29T09:55:41.153Z",
-    "attempt": 48
+    "at": "2026-12-29T11:31:05.734Z",
+    "attempt": 49
   },
   "meta": {
     "schemaVersion": "1.0.0",
-    "contentHash": "a4a9352c459f07c0afcc095f3d974e15bbc4583a10a78f683a03d2115b554d2b",
+    "contentHash": "9f773cf41936a09da7c82d292b5f1078780b8286b53c69f1d2eb4d157c9e02f2",
     "attentionHash": null
   },
   "regionAffiliation": "Волинська область"
