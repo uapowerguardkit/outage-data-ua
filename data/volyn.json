@@ -1,6 +1,6 @@
 {
   "regionId": "volyn",
-  "lastUpdated": "2026-12-29T07:50:56.512Z",
+  "lastUpdated": "2026-12-29T08:10:50.535Z",
   "fact": {
     "data": {
       "1798495200": {
@@ -223,7 +223,7 @@
           "8": "yes",
           "9": "yes",
           "10": "yes",
-          "11": "second",
+          "11": "yes",
           "12": "no",
           "13": "yes",
           "14": "yes",
@@ -249,7 +249,7 @@
           "8": "yes",
           "9": "yes",
           "10": "yes",
-          "11": "second",
+          "11": "yes",
           "12": "no",
           "13": "yes",
           "14": "yes",
@@ -275,7 +275,7 @@
           "8": "yes",
           "9": "yes",
           "10": "yes",
-          "11": "second",
+          "11": "yes",
           "12": "no",
           "13": "yes",
           "14": "yes",
@@ -301,7 +301,7 @@
           "8": "yes",
           "9": "yes",
           "10": "yes",
-          "11": "second",
+          "11": "yes",
           "12": "no",
           "13": "yes",
           "14": "yes",
@@ -318,7 +318,7 @@
         }
       }
     },
-    "update": "29.12.2026 09:41",
+    "update": "29.12.2026 10:09",
     "today": 1798495200
   },
   "preset": {
@@ -595,7 +595,7 @@
         "7": {}
       }
     },
-    "updateFact": "29.12.2026 09:41"
+    "updateFact": "29.12.2026 10:09"
   },
   "attention": null,
   "lastUpdateStatus": {
@@ -603,12 +603,12 @@
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-29T07:50:56.512Z",
-    "attempt": 44
+    "at": "2026-12-29T08:10:50.535Z",
+    "attempt": 45
   },
   "meta": {
     "schemaVersion": "1.0.0",
-    "contentHash": "beb4360ee9c6034e7ed67673c6f8c55124d806ea6bac898848efe6713636cae2",
+    "contentHash": "e029125ee258fc63a7e51cb261ba1771fa215e433d3263c4a12017e9cb5ebedb",
     "attentionHash": null
   },
   "regionAffiliation": "Волинська область"
