@@ -1,6 +1,6 @@
 {
   "regionId": "zaporizhzhia",
-  "lastUpdated": "2026-12-29T19:50:58.154Z",
+  "lastUpdated": "2026-12-29T20:15:53.684Z",
   "fact": {
     "data": {
       "1798495200": {
@@ -53,8 +53,8 @@
           "20": "no",
           "21": "no",
           "22": "no",
-          "23": "no",
-          "24": "no"
+          "23": "first",
+          "24": "yes"
         },
         "GPV2.1": {
           "1": "yes",
@@ -80,7 +80,7 @@
           "21": "yes",
           "22": "yes",
           "23": "yes",
-          "24": "second"
+          "24": "yes"
         },
         "GPV2.2": {
           "1": "yes",
@@ -235,8 +235,8 @@
           "20": "no",
           "21": "no",
           "22": "no",
-          "23": "no",
-          "24": "no"
+          "23": "first",
+          "24": "yes"
         },
         "GPV5.2": {
           "1": "yes",
@@ -262,7 +262,7 @@
           "21": "yes",
           "22": "yes",
           "23": "yes",
-          "24": "second"
+          "24": "yes"
         },
         "GPV6.1": {
           "1": "yes",
@@ -371,7 +371,7 @@
           "24": "no"
         },
         "GPV2.1": {
-          "1": "first",
+          "1": "yes",
           "2": "yes",
           "3": "yes",
           "4": "yes",
@@ -553,7 +553,7 @@
           "24": "yes"
         },
         "GPV5.2": {
-          "1": "first",
+          "1": "yes",
           "2": "yes",
           "3": "yes",
           "4": "yes",
@@ -917,12 +917,12 @@
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-29T19:50:58.154Z",
-    "attempt": 87
+    "at": "2026-12-29T20:15:53.684Z",
+    "attempt": 88
   },
   "meta": {
     "schemaVersion": "1.0.0",
-    "contentHash": "ce326bea907a55c1002c90cfcbc3e2ccaab25cac735cd1c2793070c5ff24561c",
+    "contentHash": "4188ce0cdefb08373116da2c047a5674f79b4107e35fec64fcfc805a359b9e5b",
     "attentionHash": null
   },
   "regionAffiliation": "Запорізька область"
