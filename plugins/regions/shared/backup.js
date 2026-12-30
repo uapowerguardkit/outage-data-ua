@@ -5,7 +5,7 @@ import { createRegionalHttp } from '../../../scripts/lib/regional-http.js';
 import { latestBulletin } from './emergency-status.js';
 
 const numbered = n => Array.from({ length: n }, (_, i) => (i + 1) + '.1');
-const expected = { kyiv: numbered(60), 'kyiv-region': standardGroups, dnipro: numbered(18), odesa: standardGroups };
+const expected = { kyiv: numbered(60), 'kyiv-region': standardGroups, dnipro: numbered(18), odesa: standardGroups, khmelnytskyi: standardGroups };
 
 function requireValid(condition) {
   if (!condition) throw new Error('Invalid backup schedule');
@@ -83,7 +83,7 @@ export async function loadBackup(region, config, read = download) {
   const { schedule, notices, keys } = JSON.parse(config);
   const [body, html] = await Promise.all([
     read(region, schedule),
-    read(region, notices).catch(() => ''),
+    region === 'khmelnytskyi' ? '' : read(region, notices).catch(() => ''),
   ]);
   const now = Date.now();
   return convertBackup(region, keys[region], JSON.parse(body), latestBulletin(html, region, now), now);
