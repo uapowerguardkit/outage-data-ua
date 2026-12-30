@@ -1,6 +1,6 @@
 {
   "regionId": "mykolaiv",
-  "lastUpdated": "2026-12-30T12:35:48.506Z",
+  "lastUpdated": "2026-12-30T14:25:45.424Z",
   "fact": {
     "data": {
       "1798581600": {
@@ -23,10 +23,10 @@
           "16": "first",
           "17": "yes",
           "18": "yes",
-          "19": "maybe",
-          "20": "maybe",
-          "21": "maybe",
-          "22": "maybe",
+          "19": "second",
+          "20": "no",
+          "21": "no",
+          "22": "first",
           "23": "yes",
           "24": "yes"
         },
@@ -49,9 +49,9 @@
           "16": "first",
           "17": "yes",
           "18": "yes",
-          "19": "maybe",
-          "20": "maybe",
-          "21": "second",
+          "19": "second",
+          "20": "no",
+          "21": "no",
           "22": "first",
           "23": "yes",
           "24": "yes"
@@ -75,9 +75,9 @@
           "16": "first",
           "17": "yes",
           "18": "yes",
-          "19": "maybe",
-          "20": "maybe",
-          "21": "second",
+          "19": "second",
+          "20": "no",
+          "21": "no",
           "22": "first",
           "23": "yes",
           "24": "yes"
@@ -102,9 +102,9 @@
           "17": "yes",
           "18": "yes",
           "19": "second",
-          "20": "first",
-          "21": "maybe",
-          "22": "maybe",
+          "20": "no",
+          "21": "no",
+          "22": "first",
           "23": "yes",
           "24": "yes"
         },
@@ -603,12 +603,12 @@
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-30T12:35:48.506Z",
-    "attempt": 64
+    "at": "2026-12-30T14:25:45.424Z",
+    "attempt": 65
   },
   "meta": {
     "schemaVersion": "1.0.0",
-    "contentHash": "92d6c6d8e80e92f477a267c541d34d74a98f8f8c88a30bb3afd0f909b3db3171",
+    "contentHash": "719a7000cf98288b4eaf77c2606a7abc39b267ed4ed319acb19eb2bfd36f756d",
     "attentionHash": null
   },
   "regionAffiliation": "Миколаївська область"
