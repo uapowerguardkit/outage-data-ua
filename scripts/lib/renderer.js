@@ -135,6 +135,16 @@ export async function renderPage({
                 await Promise.all([document.fonts.ready, ...Array.from(document.images, image => image.decode())]);
             });
             const container = page.locator(containerSelector);
+            if (scheduleData.meta?.fallback) {
+                await container.evaluate((root, { message, alert }) => {
+                    const bar = document.createElement('div');
+                    bar.style.cssText = 'display:block;grid-column:1/-1;flex:none;box-sizing:border-box;width:100%;padding:12px 16px;text-align:center;font:700 18px/1.3 system-ui;color:white';
+                    bar.style.background = alert ? '#942a23' : '#174567';
+                    if (alert) bar.style.marginBottom = '20px';
+                    bar.textContent = message;
+                    root.prepend(bar);
+                }, { message: scheduleData.attention.text, alert: scheduleData.meta.emergency !== false });
+            }
             const bbox = await container.boundingBox();
             if (!bbox) throw new Error(`Failed to measure ${containerSelector} bounding box`);
             await container.screenshot({ path: output, type: 'png' });

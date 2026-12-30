@@ -23,6 +23,8 @@ on:
         required: false
       proxy_url:
         required: false
+      backup_config:
+        required: false
       restricted_terms:
         required: false
 
@@ -40,7 +42,10 @@ jobs:
         id: source
         env:
           CONFIGURED: ${{ secrets.source && 'true' || 'false' }}
-        run: echo "configured=$CONFIGURED" >> "$GITHUB_OUTPUT"
+          BACKUP: ${{ secrets.backup_config && 'true' || 'false' }}
+        run: |
+          echo "configured=$CONFIGURED" >> "$GITHUB_OUTPUT"
+          echo "backup=$BACKUP" >> "$GITHUB_OUTPUT"
 
       - name: Checkout fetch plugins
         if: steps.source.outputs.configured == 'true'
@@ -94,7 +99,7 @@ jobs:
       - name: Fetch regional snapshot
         id: fetch
         if: steps.source.outputs.configured == 'true'
-        continue-on-error: ${{ inputs.batch }}
+        continue-on-error: ${{ inputs.batch || steps.source.outputs.backup == 'true' }}
         env:
           REGION: ${{ inputs.region }}
           REGION_SOURCE: ${{ secrets.source }}
@@ -107,10 +112,11 @@ jobs:
       # Parse on the fetch runner. Raw HTML must never be uploaded.
       - name: Normalize the regional schedule
         id: normalize
-        if: steps.fetch.outcome == 'success'
+        if: steps.fetch.outcome == 'success' || (steps.fetch.outcome == 'failure' && steps.source.outputs.backup == 'true')
         continue-on-error: ${{ inputs.batch }}
         env:
           REGION: ${{ inputs.region }}
+          REGIONAL_BACKUP_CONFIG: ${{ secrets.backup_config }}
           RESTRICTED_SOURCE_TERMS: ${{ secrets.restricted_terms }}
         run: |
           node scripts/parse-fact.js --strict --pretty --region "$REGION" \
