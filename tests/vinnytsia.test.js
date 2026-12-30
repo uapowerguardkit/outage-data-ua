@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { snapshot, parseSnapshot } from '../plugins/regions/vinnytsia/index.js';
+import { snapshot, validators } from '../plugins/regions/vinnytsia/index.js';
 import { standardGroups } from '../scripts/lib/schedule.js';
 
+import * as schedule from '../scripts/lib/schedule.js';
+const { parseSnapshot } = validators(schedule);
 const now = Date.parse('2026-12-30T12:00Z');
 const date = '2026-12-30';
 const config = JSON.stringify({ primary: 'a', reserve: 'b', key: 'local' });
