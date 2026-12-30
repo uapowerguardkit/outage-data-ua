@@ -1,6 +1,6 @@
 {
   "regionId": "odesa",
-  "lastUpdated": "2026-12-30T06:55:52.283Z",
+  "lastUpdated": "2026-12-30T07:06:15.325Z",
   "fact": {
     "data": {
       "1798581600": {
@@ -598,23 +598,23 @@
     "updateFact": null
   },
   "attention": {
-    "text": "Повідомлено про аварію або масові відключення. Графік може не діяти."
+    "text": "Екстрені відключення. Плановий графік не діє."
   },
   "lastUpdateStatus": {
     "status": "parsed",
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-30T06:55:52.283Z",
-    "attempt": 64443
+    "at": "2026-12-30T07:06:15.325Z",
+    "attempt": 64444
   },
   "meta": {
     "schemaVersion": "1.0.0",
     "fallback": true,
-    "emergency": null,
-    "bulletin": "disruption",
+    "emergency": true,
+    "bulletin": "active",
     "contentHash": "6c21fb1cbc692de5e63b2f0291652451ecceeaf529df6a26e755f018268637c7",
-    "attentionHash": "52e7dc29ee14377469980982dc0de4672d172a2c6962bfef55910558a8f61cfd"
+    "attentionHash": "125899a4ec3dd01f45cde653636cc173066c1c474a1fe91a821c0953a2a82c4d"
   },
   "regionAffiliation": "Одеса та обл."
 }
