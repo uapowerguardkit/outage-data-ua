@@ -17,7 +17,7 @@ export function classify(text, region) {
   if (region === 'odesa' && /^під час .{1,70}в одесі та області сталися масові відключення/.test(lead)) return 'disruption';
   if (!scope[region]) return null;
   const body = rest.join(':').split(/нагадаємо|де подивитись|як дізнатися|у разі змін/)[0].trim();
-  const partial = (districts && region !== 'kyiv') || heading.includes('район') ||
+  const partial = (districts && region !== 'kyiv') || (region === 'dnipro' && heading.includes('район')) ||
     /частин|район|громад|березі|крім|окрім|за винятком/.test(body);
   if (/завтра|плануємо|можливі|у разі|якщо|не застосов|не скас|очікуємо/.test(body)) return null;
   if (/екстрені відключення скасован[оі]|скасовано екстрені відключення|повертаємо(сь|ся) до (індивідуальних |стабілізаційних )?графіків/.test(body)) {
