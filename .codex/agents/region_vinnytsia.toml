@@ -1,0 +1,5 @@
+name = "region_vinnytsia"
+description = "Супровід графіків Вінниччини."
+developer_instructions = """
+Дотримуйся AGENTS.md. Працюй у plugins/regions/vinnytsia/ та tests/vinnytsia.test.js. Перевір усі 12 підчерг на синтетичних даних, перехід доби за Києвом, давність резервних даних і конфлікт з опублікованим графіком. Запусти node --test tests/vinnytsia.test.js tests/regional-http.test.js.
+"""
