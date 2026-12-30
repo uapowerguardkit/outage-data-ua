@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadBackup } from '../plugins/regions/shared/backup.js';
 import { groupPattern } from './lib/queue.js';
 import { failureCode, logDiagnostic } from './lib/regional-diagnostics.js';
 import { getRegion } from './lib/regions.js';
@@ -155,6 +156,7 @@ function buildOutput(regionId, affiliation, existing, parsed) {
     lastUpdateStatus,
     meta: {
       schemaVersion,
+      ...(parsed.backup && { fallback: true, ...parsed.backup }),
       contentHash: sha256(hashInput ?? (JSON.stringify(fact) + '|' + JSON.stringify(preset))),
       attentionHash: attention ? sha256(attention) : null,
     },
@@ -220,6 +222,24 @@ export function parseFile({ region, input, output, pretty, strict = false }) {
   }
 }
 
+export async function normalizeWithBackup(args, config, load = loadBackup) {
+  const { region, input, output } = args;
+  if (fs.existsSync(input) && parseFile({ ...args, strict: true })) return true;
+  try {
+    const parsed = await load(region, config);
+    validateSchedule(parsed);
+    const existing = loadExisting(output);
+    const result = buildOutput(region, getRegion(region).affiliation, existing, parsed);
+    validatePublication(result);
+    writeFileAtomic(output, JSON.stringify(result, null, args.pretty ? 2 : undefined));
+    logFactSummary(region, result.fact);
+    return true;
+  } catch {
+    console.warn('[WARN] Backup unavailable or invalid');
+    return false;
+  }
+}
+
 // Resolve symlinks for CLI launches on all supported Node.js versions.
 const entry = process.argv[1];
 if (entry && fs.existsSync(entry) && fs.realpathSync(entry) === fileURLToPath(import.meta.url)) {
@@ -228,6 +248,8 @@ if (entry && fs.existsSync(entry) && fs.realpathSync(entry) === fileURLToPath(im
     console.error('[ERROR] Usage: --region <id> --in <input.html> --out <output.json> [--pretty] [--strict]');
     process.exit(2);
   }
-  const parsed = parseFile(args);
+  const parsed = args.strict && process.env.REGIONAL_BACKUP_CONFIG
+    ? await normalizeWithBackup(args, process.env.REGIONAL_BACKUP_CONFIG)
+    : parseFile(args);
   if (args.strict && !parsed) process.exitCode = 1;
 }

@@ -87,6 +87,10 @@ jobs:
       proxy_url: >-
         ${{ matrix.usesProxy && vars[matrix.proxyFlag] == 'true' &&
             endsWith(matrix.proxyKey, '_PROXY_URL') && secrets[matrix.proxyKey] || '' }}
+      backup_config: >-
+        ${{ github.ref == 'refs/heads/main' &&
+            contains(fromJSON('["kyiv","kyiv-region","dnipro","odesa"]'), matrix.region) &&
+            secrets.REGIONAL_BACKUP_CONFIG || '' }}
       restricted_terms: ${{ secrets.RESTRICTED_SOURCE_TERMS }}
 
   # Test the same revision once, in parallel with network requests.

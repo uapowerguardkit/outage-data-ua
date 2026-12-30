@@ -6,6 +6,9 @@ import { renderPlan } from './render-plan.js';
 export function changedJobs({ data, previous, diff, savedDiff, missing = new Set(), renderers, overlays }) {
   const { jobs } = renderPlan(data, renderers, overlays);
   if (!previous?.fact || !previous?.preset?.data || data.regionId !== previous.regionId) return jobs;
+  if ((data.meta?.fallback || previous.meta?.fallback) &&
+      (data.meta?.fallback !== previous.meta?.fallback || data.attention?.text !== previous.attention?.text ||
+        data.meta?.emergency !== previous.meta?.emergency)) return jobs;
   const published = new Set(renderPlan(previous, renderers, overlays).files);
 
   function changed(job, { file, inputs } = job) {
