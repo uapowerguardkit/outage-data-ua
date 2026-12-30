@@ -221,3 +221,22 @@ for (const recovered of [true, false]) {
     assert.deepEqual(images, [['GET', origin + '/table.png'], ['GET', origin + '/table.png']]);
   });
 }
+
+test('khmelnytskyi uses one approved retry after a connection timeout', async t => {
+  const { run, read, calls, source } = await scenario(t, 'khmelnytskyi', timeout, limit => {
+    assert.equal(limit, 12_000);
+    return { body: 'recovered' };
+  });
+  await run({ KHMELNYTSKYI_PROXY_ENABLED: 'true' });
+  assert.deepEqual(calls, [['GET', source], [proxy, source]]);
+  assert.equal(await read(), 'recovered');
+});
+
+test('khmelnytskyi needs its own permission and never routes a denial to the proxy', async t => {
+  let denied = false;
+  const { run, open } = await scenario(t, 'khmelnytskyi', () => denied ? new Response(null, { status: 403 }) : timeout());
+  await assert.rejects(run({ RIVNE_PROXY_ENABLED: 'true' }), /No valid snapshot/);
+  denied = true;
+  await assert.rejects(run({ KHMELNYTSKYI_PROXY_ENABLED: 'true' }), /No valid snapshot/);
+  assert.equal(open.mock.callCount(), 0);
+});

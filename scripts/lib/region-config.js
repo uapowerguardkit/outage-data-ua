@@ -49,6 +49,7 @@ const sharedProxy = new Map([
   ['zhytomyr', { pages: [''] }],
   ['zaporizhzhia', { pages: [''] }],
   ['chernivtsi', { pages: ['', '?next'] }],
+  ['khmelnytskyi', { canFallback: configuredPage, timeoutRecoveryMs: 12_000 }],
   ['rivne', { canFallback: configuredPage, timeoutRecoveryMs: 12_000 }],
   ['sumy', { canFallback: announcementOrImage, canRetryPage: announcementPage }],
 ]);
