@@ -55,9 +55,11 @@ export function convertBackup(region, keys, source, bulletin, now) {
   const [resolved, attention] = warning(bulletin, flag);
   const parsed = fromHalfHours({ today, days, attention });
   // Keep historical image paths without inventing any weekly or daily intervals.
-  if (region === 'kyiv') {
-    for (const group of standardGroups.filter(g => g.endsWith('.2'))) {
-      parsed.preset.data['GPV' + group] = structuredClone(parsed.preset.data['GPV1.1']);
+  if (region === 'kyiv' || region === 'dnipro') {
+    const historical = standardGroups.filter(g => g.endsWith('.2'));
+    if (region === 'dnipro') historical.push(...standardGroups.map(g => String(1000 + Number(g))));
+    for (const group of historical) {
+      parsed.preset.data['GPV' + group] = Object.fromEntries(Object.keys(parsed.preset.days).map(day => [day, {}]));
       parsed.preset.sch_names['GPV' + group] = 'Черга ' + group;
     }
   }

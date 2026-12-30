@@ -50,3 +50,22 @@ test('backup requires the exact day, groups and half-hours and rejects ambiguous
   delete schedule['1.1'];
   assert.throws(parse);
 });
+
+test('historical Dnipro groups have empty weeks and no factual hours', () => {
+  const slots = Object.fromEntries(Array.from({ length: 48 }, (_, i) =>
+    [String(Math.floor(i / 2)).padStart(2, '0') + (i % 2 ? ':30' : ':00'), 2]));
+  const schedule = Object.fromEntries(Array.from({ length: 18 }, (_, i) =>
+    [`${i + 1}.1`, { '2026-05-01': slots }]));
+  const keys = ['area', 'city'];
+  const source = { date_today: '2026-05-01', regions: keys.map(cpu => ({ cpu, schedule, emergency: false })) };
+  const { fact, preset } = convertBackup('dnipro', keys, source, 'unknown', now);
+  assert.equal(Object.keys(fact.data[fact.today]).length, 18);
+  assert.equal(fact.data[fact.today]['GPV1.1'][1], 'no');
+  assert.equal(Object.keys(preset.data).length, 36);
+  for (let i = 1; i <= 6; i++) {
+    for (const key of [`GPV${i}.2`, `GPV${1000 + i}.1`, `GPV${1000 + i}.2`]) {
+      assert.equal(fact.data[fact.today][key], undefined);
+      assert.deepEqual(preset.data[key], { 1: {}, 2: {}, 3: {}, 4: {}, 5: {}, 6: {}, 7: {} });
+    }
+  }
+});
