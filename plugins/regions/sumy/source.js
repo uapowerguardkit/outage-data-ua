@@ -93,7 +93,8 @@ export async function fetchSchedule({ url, request }, now = Date.now()) {
   const latest = new Map();
   const seen = new Set();
   const target = new URL(url);
-  for (let page = 1; page <= 3; page++) {
+  const maxPages = 6;
+  for (let page = 1; page <= maxPages; page++) {
     if (page > 1) target.searchParams.set('page', String(page));
     const { status, body } = await request(target.href, { fallback: 'proxy' });
     if (status !== 200) throw new Error('Announcement list unavailable');
@@ -108,7 +109,7 @@ export async function fetchSchedule({ url, request }, now = Date.now()) {
     // A pinned archive entry can precede newer revisions, even on page one.
     // Only a whole page outside the publication window ends the search early.
     if (page === totalPages || data.every(row => row.date < yesterday)) break;
-    if (page === 3) throw new Error('Incomplete announcement history');
+    if (page === maxPages) throw new Error('Incomplete announcement history');
   }
 
   const [today, tomorrow] = dates;

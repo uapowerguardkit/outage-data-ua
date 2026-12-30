@@ -215,6 +215,12 @@ test('region sumy scans past an older announcement and compares revisions across
 
   responses.set(url + '?page=3', page([older], 3, 5));
   await assert.rejects(region.fetch({ url, request }, now), /Invalid or duplicate/);
-  responses.set(url + '?page=3', page([post(7, '12')], 3, 5));
+  responses.set(url + '?page=3', page([post(7, '12')], 3, 7));
+  responses.set(url + '?page=4', page([post(8, '13')], 4, 7));
+  responses.set(url + '?page=5', page([{ ...older, id: 9 }], 5, 7));
+  const extended = await region.fetch({ url, request }, now);
+  assert.equal(region.parse(extended.html, schedule, now).fact.update, '01.02.2026 15:00');
+  responses.set(url + '?page=5', page([post(9, '12')], 5, 7));
+  responses.set(url + '?page=6', page([post(10, '11')], 6, 7));
   await assert.rejects(region.fetch({ url, request }, now), /Incomplete announcement history/);
 });

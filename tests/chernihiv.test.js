@@ -122,6 +122,23 @@ test('region chernihiv distinguishes 08:00 and 09:30, checks all queues and hand
   }
 });
 
+test('region chernihiv counts only complete readings when a dash fades on darker passes', () => {
+  const pixels = Buffer.from(sample({ times: ['07:00-10:30'] }), 'base64');
+  const x = 19 + 25;
+  const y = 195 + 73 - 7;
+  // A halo bridges the first two digits at the default threshold.
+  pixels.fill(50, (y + 1) * 471 + x + 5, (y + 1) * 471 + x + 7);
+  const read = () => region.parse(JSON.stringify({ [today]: record(pixels.toString('base64')) }), schedule, now);
+  for (const shade of [30, 40]) {
+    for (const dy of [6, 8]) {
+      const dash = (y + dy) * 471 + x + 33;
+      pixels.fill(shade, dash, dash + 3);
+    }
+    if (shade === 30) assert.deepEqual(read(), parse({ times: ['07:00-10:30'] }));
+    else assert.throws(read); // Only one complete reading.
+  }
+});
+
 test('region chernihiv rejects incomplete cards, damaged digits, wrong dates, queues and intervals', () => {
   for (const options of [
     { label: '1.2' }, { date: '22.12.2026' }, { missing: true }, { erased: true }, { damaged: true },
