@@ -1,6 +1,6 @@
 {
   "regionId": "volyn",
-  "lastUpdated": "2026-12-30T21:40:56.566Z",
+  "lastUpdated": "2026-12-30T21:51:00.092Z",
   "fact": {
     "data": {
       "1798581600": {
@@ -632,7 +632,7 @@
         }
       }
     },
-    "update": "29.12.2026 22:20",
+    "update": "30.12.2026 22:13",
     "today": 1798581600
   },
   "preset": {
@@ -909,7 +909,7 @@
         "7": {}
       }
     },
-    "updateFact": "29.12.2026 22:20"
+    "updateFact": "30.12.2026 22:13"
   },
   "attention": null,
   "lastUpdateStatus": {
@@ -917,12 +917,12 @@
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-30T21:40:56.566Z",
-    "attempt": 76
+    "at": "2026-12-30T21:51:00.092Z",
+    "attempt": 77
   },
   "meta": {
     "schemaVersion": "1.0.0",
-    "contentHash": "b562506d246d2c7f083f0aeef423e5ddba509355dbe2c67ee9a59c6a1ee3d88d",
+    "contentHash": "8d1f7420f0748bb717b97f95111f438046253837f64d90353d71b7ae1199140e",
     "attentionHash": null
   },
   "regionAffiliation": "Волинська область"
