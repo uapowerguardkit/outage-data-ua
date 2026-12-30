@@ -96,6 +96,11 @@ function segment(pixels, left, right, top, bottom, style, threshold) {
     if (strokes.length !== 1) throw new Error('Broken schedule character');
     if (expected === '.' && w <= 5 && h <= 4) return '.';
     if (expected === '-' && w >= 3 && w <= 5 && h >= 2 && h <= 3) return '-';
+    // A stricter retry can erase a row of an otherwise valid dash. Discard
+    // that pass without accepting a one-pixel separator as a reading.
+    if (expected === '-' && threshold < style.threshold && h === 1 && w <= 5) {
+      throw new SegmentationError('Faded dash');
+    }
     if (expected !== '#') throw new Error('Invalid schedule separator');
     return digit(pixels, x, y, w, h, style);
   }).join('');
