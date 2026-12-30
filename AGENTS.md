@@ -50,6 +50,7 @@
 | `region_poltava` | `poltava` | Півгодинні інтервали та помилки окремих дат |
 | `region_cherkasy` | `cherkasy` | Хронологія публікацій і межі дії оновлень |
 | `region_rivne` | `rivne` | Порядок стовпців і очікування розкладу |
+| `region_vinnytsia` | `vinnytsia` | Актуальність резерву та захист опублікованого графіка |
 | `region_zhytomyr` | `zhytomyr` | Кодування, черги та інтервали |
 | `region_khmelnytskyi` | `khmelnytskyi` | Дати й повнота таблиці |
 | `region_lviv` | `lviv` | Редакції розкладу та скасування відключень |

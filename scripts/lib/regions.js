@@ -20,12 +20,13 @@ import sumy from '../../plugins/regions/sumy/index.js';
 import ternopil from '../../plugins/regions/ternopil/index.js';
 import chernivtsi from '../../plugins/regions/chernivtsi/index.js';
 import chernihiv from '../../plugins/regions/chernihiv/index.js';
+import vinnytsia from '../../plugins/regions/vinnytsia/index.js';
 import embedded from '../../plugins/regions/shared/embedded.js';
 
 export const plugins = [
   cherkasy, kyiv, kyivRegion, odesa, dnipro, poltava,
   rivne, zhytomyr, khmelnytskyi, lviv, zaporizhzhia, ivanoFrankivsk, kharkiv, kirovohrad, mykolaiv,
-  volyn, zakarpattia, sumy, ternopil, chernivtsi, chernihiv,
+  volyn, zakarpattia, sumy, ternopil, chernivtsi, chernihiv, vinnytsia,
 ];
 
 function validateId(id) {

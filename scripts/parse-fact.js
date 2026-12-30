@@ -193,7 +193,7 @@ export function parseFile({ region, input, output, pretty, strict = false }) {
     let stage = 'PARSE';
     let result, parsed;
     try {
-      parsed = plugin.parse(html, schedule);
+      parsed = plugin.parse(html, schedule, undefined, existing);
       stage = 'VALIDATE';
       validateSchedule(parsed);
       result = buildOutput(region, plugin.affiliation, existing, parsed);

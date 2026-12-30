@@ -66,7 +66,7 @@ export function convertBackup(region, keys, source, bulletin, now) {
   return { ...parsed, backup: { emergency: resolved, bulletin } };
 }
 
-async function download(region, source) {
+export async function download(region, source) {
   requireValid(new URL(source).protocol === 'https:');
   const http = createRegionalHttp({ region, source });
   try {
