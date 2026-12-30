@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { classify, latestBulletin } from '../plugins/regions/shared/emergency-status.js';
-import { convertBackup } from '../plugins/regions/shared/backup.js';
+import { convertBackup, loadBackup } from '../plugins/regions/shared/backup.js';
 import { standardGroups } from '../scripts/lib/schedule.js';
 
 const now = Date.parse('2026-05-01T08:00:00Z');
@@ -68,4 +68,22 @@ test('historical Dnipro groups have empty weeks and no factual hours', () => {
       assert.deepEqual(preset.data[key], { 1: {}, 2: {}, 3: {}, 4: {}, 5: {}, 6: {}, 7: {} });
     }
   }
+});
+
+test('Khmelnytskyi reads only its own backup and keeps the emergency flag', async t => {
+  t.mock.method(Date, 'now', () => now);
+  const slots = Object.fromEntries(Array.from({ length: 48 }, (_, i) =>
+    [String(Math.floor(i / 2)).padStart(2, '0') + (i % 2 ? ':30' : ':00'), i === 0 ? 2 : 1]));
+  const schedule = Object.fromEntries(standardGroups.map(g => [g, { '2026-05-01': slots }]));
+  const source = { date_today: '2026-05-01', regions: [{ cpu: 'area', schedule, emergency: true }] };
+  const config = JSON.stringify({ schedule: 'daily', keys: { khmelnytskyi: ['area'] } });
+  const read = t.mock.fn(async () => JSON.stringify(source));
+  const load = () => loadBackup('khmelnytskyi', config, read);
+  const result = await load();
+  assert.deepEqual(read.mock.calls.map(call => call.arguments), [['khmelnytskyi', 'daily']]);
+  assert.deepEqual(result.backup, { emergency: true, bulletin: 'unknown' });
+  assert.equal(result.fact.data[result.fact.today]['GPV6.2'][1], 'first');
+  assert.equal(Object.keys(result.preset.data).length, 12);
+  delete schedule['6.2'];
+  await assert.rejects(load(), /Invalid backup schedule/);
 });
