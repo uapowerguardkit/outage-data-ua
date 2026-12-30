@@ -1,6 +1,6 @@
 {
   "regionId": "khmelnytskyi",
-  "lastUpdated": "2026-12-30T07:39:12.620Z",
+  "lastUpdated": "2026-12-30T07:41:16.226Z",
   "fact": {
     "data": {
       "1798581600": {
@@ -597,24 +597,19 @@
     },
     "updateFact": null
   },
-  "attention": {
-    "text": "Плановий графік із резервного джерела."
-  },
+  "attention": null,
   "lastUpdateStatus": {
     "status": "parsed",
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-30T07:39:12.620Z",
-    "attempt": 12
+    "at": "2026-12-30T07:41:16.226Z",
+    "attempt": 13
   },
   "meta": {
     "schemaVersion": "1.0.0",
-    "fallback": true,
-    "emergency": false,
-    "bulletin": "unknown",
     "contentHash": "b4be955e42ecd1aea4378cef95051c73205687645d98fb8b0327f737ec865f41",
-    "attentionHash": "043baae661812f94ab7d982d25ca434faf83d33a663dd430fa9afbb42455f1ef"
+    "attentionHash": null
   },
   "regionAffiliation": "Хмельницька область"
 }
