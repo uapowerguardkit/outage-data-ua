@@ -1,6 +1,6 @@
 {
   "regionId": "cherkasy",
-  "lastUpdated": "2026-12-29T22:01:22.544Z",
+  "lastUpdated": "2026-12-30T06:01:17.072Z",
   "fact": {
     "data": {
       "1798581600": {
@@ -13,7 +13,7 @@
           "6": "yes",
           "7": "no",
           "8": "no",
-          "9": "yes",
+          "9": "no",
           "10": "yes",
           "11": "yes",
           "12": "yes",
@@ -318,7 +318,7 @@
         }
       }
     },
-    "update": "29.12.2026 22:19",
+    "update": "30.12.2026 07:58",
     "today": 1798581600
   },
   "preset": {
@@ -595,7 +595,7 @@
         "7": {}
       }
     },
-    "updateFact": "29.12.2026 22:19"
+    "updateFact": "30.12.2026 07:58"
   },
   "attention": null,
   "lastUpdateStatus": {
@@ -603,12 +603,12 @@
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-29T22:01:22.544Z",
-    "attempt": 18
+    "at": "2026-12-30T06:01:17.072Z",
+    "attempt": 19
   },
   "meta": {
     "schemaVersion": "1.0.0",
-    "contentHash": "8c293ceb5d5503a6d54b0f1f2d5399626916ef88b991220142f6b8c88da13de5",
+    "contentHash": "dd8319161e251476b9b4c8aa1aaa7ec924997895222fc08ff026758d7071a51b",
     "attentionHash": null
   },
   "regionAffiliation": "Черкаська область"
