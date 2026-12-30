@@ -43,7 +43,7 @@ test('only approved regions share a proxy key, each with its own permission', ()
     POLTAVA_PROXY_ENABLED: 'true',
   };
   const matrix = fetchMatrix(env);
-  const approved = ['chernivtsi', 'poltava', 'rivne', 'sumy', 'zaporizhzhia', 'zhytomyr'];
+  const approved = ['chernivtsi', 'khmelnytskyi', 'poltava', 'rivne', 'sumy', 'zaporizhzhia', 'zhytomyr'];
   assert.deepEqual(matrix.filter(row => row.proxyKey === 'POLTAVA_PROXY_URL').map(row => row.region).sort(), approved);
   assert.doesNotMatch(JSON.stringify(matrix), /value/);
   for (const region of approved) {
@@ -63,8 +63,8 @@ test('only approved regions share a proxy key, each with its own permission', ()
 test('only fallback regions may request a proxy retry, with no up-front proxy pages', () => {
   for (const { id } of plugins) {
     const { pages, canFallback, timeoutRecoveryMs } = proxyPolicy(id);
-    assert.equal(timeoutRecoveryMs, id === 'rivne' ? 12_000 : undefined);
-    if (id === 'sumy' || id === 'rivne') {
+    assert.equal(timeoutRecoveryMs, ['rivne', 'khmelnytskyi'].includes(id) ? 12_000 : undefined);
+    if (id === 'sumy' || ['rivne', 'khmelnytskyi'].includes(id)) {
       assert.equal(pages, undefined);
       assert.equal(typeof canFallback, 'function');
     } else {
@@ -74,10 +74,11 @@ test('only fallback regions may request a proxy retry, with no up-front proxy pa
 });
 
 test('fallback page grants match only the configured URL and exact list pagination', () => {
+  const { canFallback: khmelnytskyi } = proxyPolicy('khmelnytskyi');
   const { canFallback: rivne } = proxyPolicy('rivne');
   const { canFallback: sumy } = proxyPolicy('sumy');
   const base = new URL('https://example.invalid/list?size=10');
-  for (const rule of [rivne, sumy]) {
+  for (const rule of [rivne, khmelnytskyi, sumy]) {
     assert.equal(rule(base, new URL(base), 'utf-8'), true);
     assert.equal(rule(base, base, 'base64'), false);
     for (const path of ['/other', '?size=20', '?size=10&page=1', '?size=10&page=4',
@@ -87,6 +88,7 @@ test('fallback page grants match only the configured URL and exact list paginati
   }
   for (const page of [2, 3]) {
     const next = new URL('?size=10&page=' + page, base);
+    assert.equal(khmelnytskyi(base, next, 'utf-8'), false);
     assert.equal(rivne(base, next, 'utf-8'), false);
     assert.equal(sumy(base, next, 'utf-8'), true);
     assert.equal(sumy(base, next, 'base64'), false);
