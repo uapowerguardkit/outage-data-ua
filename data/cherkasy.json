@@ -1,6 +1,6 @@
 {
   "regionId": "cherkasy",
-  "lastUpdated": "2026-12-31T09:55:50.358Z",
+  "lastUpdated": "2026-12-31T13:55:43.785Z",
   "fact": {
     "data": {
       "1798668000": {
@@ -125,8 +125,8 @@
           "14": "yes",
           "15": "yes",
           "16": "yes",
-          "17": "yes",
-          "18": "yes",
+          "17": "no",
+          "18": "no",
           "19": "yes",
           "20": "yes",
           "21": "yes",
@@ -229,8 +229,8 @@
           "14": "no",
           "15": "yes",
           "16": "yes",
-          "17": "yes",
-          "18": "yes",
+          "17": "no",
+          "18": "no",
           "19": "yes",
           "20": "yes",
           "21": "yes",
@@ -318,7 +318,7 @@
         }
       }
     },
-    "update": "31.12.2026 11:50",
+    "update": "31.12.2026 15:53",
     "today": 1798668000
   },
   "preset": {
@@ -595,7 +595,7 @@
         "7": {}
       }
     },
-    "updateFact": "31.12.2026 11:50"
+    "updateFact": "31.12.2026 15:53"
   },
   "attention": null,
   "lastUpdateStatus": {
@@ -603,12 +603,12 @@
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-31T09:55:50.358Z",
-    "attempt": 21
+    "at": "2026-12-31T13:55:43.785Z",
+    "attempt": 22
   },
   "meta": {
     "schemaVersion": "1.0.0",
-    "contentHash": "199ed6a979487bdb8683d685c76baee407bd7da5aa465289aa3482f6559c2f49",
+    "contentHash": "24b2bccac29ec13d6ca582710210a4afedf03abdad67ba7036f58875a6d69d2d",
     "attentionHash": null
   },
   "regionAffiliation": "Черкаська область"
