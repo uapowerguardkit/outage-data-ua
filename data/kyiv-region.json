@@ -1,6 +1,6 @@
 {
   "regionId": "kyiv-region",
-  "lastUpdated": "2026-12-31T20:11:17.764Z",
+  "lastUpdated": "2026-12-31T20:21:18.759Z",
   "fact": {
     "data": {
       "1798668000": {
@@ -131,7 +131,7 @@
           "20": "no",
           "21": "first",
           "22": "yes",
-          "23": "second",
+          "23": "yes",
           "24": "no"
         },
         "GPV3.2": {
@@ -157,7 +157,7 @@
           "20": "no",
           "21": "no",
           "22": "first",
-          "23": "second",
+          "23": "yes",
           "24": "no"
         },
         "GPV4.1": {
@@ -183,7 +183,7 @@
           "20": "no",
           "21": "no",
           "22": "first",
-          "23": "second",
+          "23": "yes",
           "24": "yes"
         },
         "GPV4.2": {
@@ -209,7 +209,7 @@
           "20": "no",
           "21": "no",
           "22": "no",
-          "23": "second",
+          "23": "yes",
           "24": "yes"
         },
         "GPV5.1": {
@@ -919,15 +919,15 @@
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-31T20:11:17.764Z",
-    "attempt": 64508
+    "at": "2026-12-31T20:21:18.759Z",
+    "attempt": 64509
   },
   "meta": {
     "schemaVersion": "1.0.0",
     "fallback": true,
     "emergency": false,
     "bulletin": "cleared",
-    "contentHash": "6661fd9ad0ee8b92419f0a4a01f2359bf317cd51cddab6ad8c29485911f731a5",
+    "contentHash": "d7f6d0e5d018f87e64f98a281aaa790741e0287feb3f07a46802773274dff540",
     "attentionHash": "46de2e143a4e8371eb7e2ad0ddcb5223175da0149b514fc5ab95ffde3456cc51"
   },
   "regionAffiliation": "Київська обл."

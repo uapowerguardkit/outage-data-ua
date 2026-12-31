@@ -1,6 +1,6 @@
 {
   "regionId": "vinnytsia",
-  "lastUpdated": "2026-12-31T19:46:03.886Z",
+  "lastUpdated": "2026-12-31T20:21:02.212Z",
   "fact": {
     "data": {
       "1798668000": {
@@ -27,8 +27,8 @@
           "20": "no",
           "21": "yes",
           "22": "yes",
-          "23": "no",
-          "24": "no"
+          "23": "yes",
+          "24": "yes"
         },
         "GPV1.2": {
           "1": "yes",
@@ -53,8 +53,8 @@
           "20": "no",
           "21": "yes",
           "22": "yes",
-          "23": "no",
-          "24": "no"
+          "23": "yes",
+          "24": "yes"
         },
         "GPV2.1": {
           "1": "yes",
@@ -235,8 +235,8 @@
           "20": "yes",
           "21": "no",
           "22": "no",
-          "23": "no",
-          "24": "no"
+          "23": "yes",
+          "24": "yes"
         },
         "GPV5.2": {
           "1": "yes",
@@ -603,12 +603,12 @@
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-31T19:46:03.886Z",
-    "attempt": 17
+    "at": "2026-12-31T20:21:02.212Z",
+    "attempt": 18
   },
   "meta": {
     "schemaVersion": "1.0.0",
-    "contentHash": "67a1883b68203a3ec482ae94d6cdd6dec40bd4ca7d9191d4a10a168f5c45c355",
+    "contentHash": "03496efe4fa7d6e44758a498703fe07c05ba5785378d5e198d130477af5579ce",
     "attentionHash": null
   },
   "regionAffiliation": "Вінницька область"
