@@ -1,6 +1,6 @@
 {
   "regionId": "zhytomyr",
-  "lastUpdated": "2026-12-31T14:06:04.002Z",
+  "lastUpdated": "2026-12-31T14:35:59.169Z",
   "fact": {
     "data": {
       "1798668000": {
@@ -318,7 +318,7 @@
         }
       }
     },
-    "update": "31.12.2026 16:00",
+    "update": "31.12.2026 16:30",
     "today": 1798668000
   },
   "preset": {
@@ -595,7 +595,7 @@
         "7": {}
       }
     },
-    "updateFact": "31.12.2026 16:00"
+    "updateFact": "31.12.2026 16:30"
   },
   "attention": null,
   "lastUpdateStatus": {
@@ -603,12 +603,12 @@
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-31T14:06:04.002Z",
-    "attempt": 542
+    "at": "2026-12-31T14:35:59.169Z",
+    "attempt": 543
   },
   "meta": {
     "schemaVersion": "1.0.0",
-    "contentHash": "5813d272ddf52f075c2184529f22e58bb0fe0457cf25f43c3181bace28081004",
+    "contentHash": "d39288ef142ae1b9ca7fa5deee98bc76ee57291574e2852fd4ae3e03d38f00d6",
     "attentionHash": null
   },
   "regionAffiliation": "Житомирська область"
