@@ -1,6 +1,6 @@
 {
   "regionId": "zhytomyr",
-  "lastUpdated": "2026-12-31T05:01:28.716Z",
+  "lastUpdated": "2026-12-31T05:35:49.368Z",
   "fact": {
     "data": {
       "1798668000": {
@@ -65,8 +65,8 @@
           "6": "yes",
           "7": "yes",
           "8": "yes",
-          "9": "no",
-          "10": "no",
+          "9": "yes",
+          "10": "yes",
           "11": "first",
           "12": "yes",
           "13": "yes",
@@ -91,8 +91,8 @@
           "6": "yes",
           "7": "yes",
           "8": "yes",
-          "9": "no",
-          "10": "no",
+          "9": "yes",
+          "10": "yes",
           "11": "first",
           "12": "yes",
           "13": "yes",
@@ -119,7 +119,7 @@
           "8": "yes",
           "9": "yes",
           "10": "yes",
-          "11": "second",
+          "11": "no",
           "12": "no",
           "13": "first",
           "14": "yes",
@@ -221,8 +221,8 @@
           "6": "yes",
           "7": "yes",
           "8": "yes",
-          "9": "no",
-          "10": "no",
+          "9": "yes",
+          "10": "yes",
           "11": "first",
           "12": "yes",
           "13": "yes",
@@ -247,8 +247,8 @@
           "6": "yes",
           "7": "yes",
           "8": "yes",
-          "9": "no",
-          "10": "no",
+          "9": "yes",
+          "10": "yes",
           "11": "first",
           "12": "yes",
           "13": "yes",
@@ -273,8 +273,8 @@
           "6": "yes",
           "7": "yes",
           "8": "yes",
-          "9": "no",
-          "10": "no",
+          "9": "yes",
+          "10": "yes",
           "11": "first",
           "12": "yes",
           "13": "second",
@@ -299,8 +299,8 @@
           "6": "yes",
           "7": "yes",
           "8": "yes",
-          "9": "no",
-          "10": "no",
+          "9": "yes",
+          "10": "yes",
           "11": "first",
           "12": "yes",
           "13": "second",
@@ -318,7 +318,7 @@
         }
       }
     },
-    "update": "31.12.2026 07:00",
+    "update": "31.12.2026 07:30",
     "today": 1798668000
   },
   "preset": {
@@ -595,7 +595,7 @@
         "7": {}
       }
     },
-    "updateFact": "31.12.2026 07:00"
+    "updateFact": "31.12.2026 07:30"
   },
   "attention": null,
   "lastUpdateStatus": {
@@ -603,12 +603,12 @@
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-31T05:01:28.716Z",
-    "attempt": 516
+    "at": "2026-12-31T05:35:49.368Z",
+    "attempt": 517
   },
   "meta": {
     "schemaVersion": "1.0.0",
-    "contentHash": "7bf70c9f0369770ea5e5a58e597597ecfdbc0d66da654a2b35734d6f19e6886d",
+    "contentHash": "27fb647030ee4521aed452c98af17ecb86c6f1ae86d6eeb0885c3ef69756a5cc",
     "attentionHash": null
   },
   "regionAffiliation": "Житомирська область"
