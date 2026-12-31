@@ -1,6 +1,6 @@
 {
   "regionId": "dnipro",
-  "lastUpdated": "2026-12-31T13:41:09.674Z",
+  "lastUpdated": "2026-12-31T15:11:17.291Z",
   "fact": {
     "data": {
       "1798668000": {
@@ -80,7 +80,7 @@
           "21": "no",
           "22": "no",
           "23": "no",
-          "24": "first"
+          "24": "no"
         },
         "GPV4.1": {
           "1": "no",
@@ -126,9 +126,9 @@
           "15": "no",
           "16": "no",
           "17": "first",
-          "18": "yes",
-          "19": "yes",
-          "20": "yes",
+          "18": "no",
+          "19": "no",
+          "20": "no",
           "21": "yes",
           "22": "yes",
           "23": "yes",
@@ -311,10 +311,10 @@
           "18": "no",
           "19": "no",
           "20": "no",
-          "21": "yes",
-          "22": "yes",
-          "23": "yes",
-          "24": "yes"
+          "21": "no",
+          "22": "no",
+          "23": "no",
+          "24": "first"
         },
         "GPV13.1": {
           "1": "no",
@@ -1001,15 +1001,15 @@
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-31T13:41:09.674Z",
-    "attempt": 64450
+    "at": "2026-12-31T15:11:17.291Z",
+    "attempt": 64451
   },
   "meta": {
     "schemaVersion": "1.0.0",
     "fallback": true,
     "emergency": false,
     "bulletin": "unknown",
-    "contentHash": "f4a8f8faa92566e7669e1e9d1260ad17547b9bdc3c26b39919f076de484922b7",
+    "contentHash": "1efd0dc124489e24ca7e0366d0c354de1bd0242feb0eeb33ed5952c4bd415f22",
     "attentionHash": "043baae661812f94ab7d982d25ca434faf83d33a663dd430fa9afbb42455f1ef"
   },
   "regionAffiliation": "Дніпро та обл."
