@@ -1,6 +1,6 @@
 {
   "regionId": "kyiv-region",
-  "lastUpdated": "2026-12-31T19:11:13.516Z",
+  "lastUpdated": "2026-12-31T20:11:17.764Z",
   "fact": {
     "data": {
       "1798668000": {
@@ -209,7 +209,7 @@
           "20": "no",
           "21": "no",
           "22": "no",
-          "23": "no",
+          "23": "second",
           "24": "yes"
         },
         "GPV5.1": {
@@ -467,7 +467,7 @@
           "16": "no",
           "17": "no",
           "18": "no",
-          "19": "first",
+          "19": "yes",
           "20": "yes",
           "21": "yes",
           "22": "second",
@@ -479,9 +479,9 @@
           "2": "no",
           "3": "no",
           "4": "no",
-          "5": "no",
-          "6": "no",
-          "7": "no",
+          "5": "first",
+          "6": "yes",
+          "7": "yes",
           "8": "yes",
           "9": "yes",
           "10": "yes",
@@ -490,10 +490,10 @@
           "13": "no",
           "14": "no",
           "15": "no",
-          "16": "yes",
-          "17": "yes",
-          "18": "second",
-          "19": "yes",
+          "16": "no",
+          "17": "no",
+          "18": "no",
+          "19": "first",
           "20": "yes",
           "21": "yes",
           "22": "no",
@@ -505,9 +505,9 @@
           "2": "no",
           "3": "no",
           "4": "no",
-          "5": "first",
-          "6": "yes",
-          "7": "yes",
+          "5": "no",
+          "6": "no",
+          "7": "no",
           "8": "first",
           "9": "yes",
           "10": "yes",
@@ -516,9 +516,9 @@
           "13": "no",
           "14": "no",
           "15": "no",
-          "16": "no",
-          "17": "no",
-          "18": "first",
+          "16": "yes",
+          "17": "yes",
+          "18": "yes",
           "19": "yes",
           "20": "yes",
           "21": "yes",
@@ -919,15 +919,15 @@
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-31T19:11:13.516Z",
-    "attempt": 64507
+    "at": "2026-12-31T20:11:17.764Z",
+    "attempt": 64508
   },
   "meta": {
     "schemaVersion": "1.0.0",
     "fallback": true,
     "emergency": false,
     "bulletin": "cleared",
-    "contentHash": "c7bfd649670e4ef2adf212e3eb1d75825e4debb6deccb8444b7a46b1069e90d7",
+    "contentHash": "6661fd9ad0ee8b92419f0a4a01f2359bf317cd51cddab6ad8c29485911f731a5",
     "attentionHash": "46de2e143a4e8371eb7e2ad0ddcb5223175da0149b514fc5ab95ffde3456cc51"
   },
   "regionAffiliation": "Київська обл."
