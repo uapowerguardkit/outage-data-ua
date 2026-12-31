@@ -1,6 +1,6 @@
 {
   "regionId": "kyiv-region",
-  "lastUpdated": "2026-12-31T00:31:16.207Z",
+  "lastUpdated": "2026-12-31T01:01:36.838Z",
   "fact": {
     "data": {
       "1798668000": {
@@ -88,7 +88,7 @@
           "3": "no",
           "4": "first",
           "5": "yes",
-          "6": "no",
+          "6": "yes",
           "7": "no",
           "8": "no",
           "9": "no",
@@ -219,7 +219,7 @@
           "4": "no",
           "5": "yes",
           "6": "yes",
-          "7": "yes",
+          "7": "second",
           "8": "no",
           "9": "no",
           "10": "no",
@@ -244,8 +244,8 @@
           "3": "yes",
           "4": "yes",
           "5": "yes",
-          "6": "no",
-          "7": "no",
+          "6": "yes",
+          "7": "second",
           "8": "no",
           "9": "no",
           "10": "no",
@@ -297,7 +297,7 @@
           "4": "no",
           "5": "yes",
           "6": "yes",
-          "7": "no",
+          "7": "yes",
           "8": "no",
           "9": "no",
           "10": "no",
@@ -605,15 +605,15 @@
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-31T00:31:16.207Z",
-    "attempt": 64496
+    "at": "2026-12-31T01:01:36.838Z",
+    "attempt": 64497
   },
   "meta": {
     "schemaVersion": "1.0.0",
     "fallback": true,
     "emergency": false,
     "bulletin": "cleared",
-    "contentHash": "0cf5b376f08cd617f485601a3f019d554fc6862aebe2674691c7c3fb1ae09b28",
+    "contentHash": "5788322f7e0ac5540d685a6f8ea3d3d5adab4f1eb48d89348e6b956a247cbcca",
     "attentionHash": "46de2e143a4e8371eb7e2ad0ddcb5223175da0149b514fc5ab95ffde3456cc51"
   },
   "regionAffiliation": "Київська обл."
