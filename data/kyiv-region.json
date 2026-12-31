@@ -1,6 +1,6 @@
 {
   "regionId": "kyiv-region",
-  "lastUpdated": "2026-12-31T00:21:18.575Z",
+  "lastUpdated": "2026-12-31T00:31:16.207Z",
   "fact": {
     "data": {
       "1798668000": {
@@ -218,7 +218,7 @@
           "3": "no",
           "4": "no",
           "5": "yes",
-          "6": "first",
+          "6": "yes",
           "7": "yes",
           "8": "no",
           "9": "no",
@@ -605,15 +605,15 @@
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-31T00:21:18.575Z",
-    "attempt": 64495
+    "at": "2026-12-31T00:31:16.207Z",
+    "attempt": 64496
   },
   "meta": {
     "schemaVersion": "1.0.0",
     "fallback": true,
     "emergency": false,
     "bulletin": "cleared",
-    "contentHash": "3365fee606ee855dd7054d1114267a3d0509154155abd4a2c563fff09f11bf2f",
+    "contentHash": "0cf5b376f08cd617f485601a3f019d554fc6862aebe2674691c7c3fb1ae09b28",
     "attentionHash": "46de2e143a4e8371eb7e2ad0ddcb5223175da0149b514fc5ab95ffde3456cc51"
   },
   "regionAffiliation": "Київська обл."
