@@ -1,6 +1,6 @@
 {
   "regionId": "sumy",
-  "lastUpdated": "2026-12-31T16:51:01.160Z",
+  "lastUpdated": "2026-12-31T18:20:56.349Z",
   "fact": {
     "data": {
       "1798668000": {
@@ -131,8 +131,8 @@
           "20": "no",
           "21": "yes",
           "22": "yes",
-          "23": "no",
-          "24": "no"
+          "23": "yes",
+          "24": "yes"
         },
         "GPV3.2": {
           "1": "yes",
@@ -155,8 +155,8 @@
           "18": "no",
           "19": "yes",
           "20": "yes",
-          "21": "no",
-          "22": "no",
+          "21": "yes",
+          "22": "yes",
           "23": "yes",
           "24": "yes"
         },
@@ -632,7 +632,7 @@
         }
       }
     },
-    "update": "31.12.2026 18:48",
+    "update": "31.12.2026 20:16",
     "today": 1798668000
   },
   "preset": {
@@ -909,7 +909,7 @@
         "7": {}
       }
     },
-    "updateFact": "31.12.2026 18:48"
+    "updateFact": "31.12.2026 20:16"
   },
   "attention": null,
   "lastUpdateStatus": {
@@ -917,12 +917,12 @@
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2026-12-31T16:51:01.160Z",
-    "attempt": 27
+    "at": "2026-12-31T18:20:56.349Z",
+    "attempt": 28
   },
   "meta": {
     "schemaVersion": "1.0.0",
-    "contentHash": "1d44c33019bd0c1b1e032104739afcfc36d00c4890adb96a5fe6294658e014dc",
+    "contentHash": "c6bc1d881a02520c22f728aeed30c2f6ec13bd07305e3e9873161defb01d432f",
     "attentionHash": null
   },
   "regionAffiliation": "Сумська область"
