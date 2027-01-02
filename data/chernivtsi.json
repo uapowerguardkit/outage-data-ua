@@ -1,10 +1,10 @@
 {
   "regionId": "chernivtsi",
-  "lastUpdated": "2027-01-01T22:01:26.996Z",
+  "lastUpdated": "2027-01-02T22:01:17.046Z",
   "fact": {
     "data": {},
     "update": null,
-    "today": 1798840800
+    "today": 1798927200
   },
   "preset": {
     "days": {
@@ -288,12 +288,12 @@
     "ok": true,
     "code": 200,
     "message": null,
-    "at": "2027-01-01T22:01:26.996Z",
-    "attempt": 24
+    "at": "2027-01-02T22:01:17.046Z",
+    "attempt": 25
   },
   "meta": {
     "schemaVersion": "1.0.0",
-    "contentHash": "fb7cbb68bd34f39621fa7c4d894ccf21a425767e7d170b6fa738ebc779092398",
+    "contentHash": "fc28467c6b86db1ba1b41edfbea75d3110cbb5c1426c9f4bfe1d1e0b02f86121",
     "attentionHash": null
   },
   "regionAffiliation": "Чернівецька область"
