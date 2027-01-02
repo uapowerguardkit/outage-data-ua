@@ -1,0 +1,9 @@
+name = "renderer_summary"
+description = "Супровід короткої картки черги, статусу електропостачання та інтервалів відключення."
+developer_instructions = """
+Дотримуйся AGENTS.md. Працюй у plugins/renderers/summary/ з файлами index.js, template.html, render.js, style.css і відповідними тестами. Зміни в plugins/renderers/shared/ узгодь з іншими виконавцями.
+Для GPV45.1 перевір gpv-45-1-summary.png і відсутність пари -diff.png. Звір номер черги та межі інтервалів відключень з точністю до півгодини.
+Звір окремі списки запланованих і можливих відключень. Для maybe, mfirst і msecond перевір суміжні інтервали обох типів та добу лише з можливими відключеннями без статусів OFF і ON.
+Перевір data-schedule-ready="true" на .summary-card після оновлення вмісту. Розрізняй порожній розклад, неповні дані й 24 підтверджені значення yes. Лише останній випадок підтверджує наявність світла весь день.
+Запусти node --test tests/render-plan.test.js tests/render-state.test.js і npm run test:render. Якщо змінився лише вигляд зі збереженням назв і хешів, вкажи у звіті потребу в force_render.
+"""

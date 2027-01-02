@@ -1,0 +1,16 @@
+/* Outage revisions occupy the matching half of the hourly cell. */
+td:has(> .schedule-change) { position: relative; }
+td:has(> .schedule-change) > .cell-icon { position: relative; z-index: 1; transform: translateY(-4px); }
+.schedule-change {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  pointer-events: none;
+}
+.schedule-change[data-half="first"] { right: 50%; }
+.schedule-change[data-half="second"] { left: 50%; }
+.change-added { background: #ffc4c2; color: #961c21; }
+.change-removed { background: #bbebcb; color: #075529; }
+.schedule-change, .legend-schedule-change .legend-box { font-size: 14px; font-weight: 700; }
